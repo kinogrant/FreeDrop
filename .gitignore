@@ -1,0 +1,9 @@
+_dl/
+dist/
+*.user
+docs/PROMO.md
+docs/banner-gemini.png
+docs/offers.png
+docs/accounts.png
+docs/settings.png
+docs/settings-offers.png

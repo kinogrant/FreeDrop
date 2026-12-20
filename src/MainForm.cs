@@ -1,0 +1,552 @@
+// Main window (v5 mockup): tabs on top, the selected view on the left, accounts and status on the right.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace FreeDrop
+{
+    class MainForm : Form
+    {
+        readonly App app;
+        readonly Canvas top = new Canvas { Dock = DockStyle.Top, Height = 46 };
+        readonly Canvas foot = new Canvas { Dock = DockStyle.Bottom, Height = 30 };
+        readonly Canvas side = new Canvas { Dock = DockStyle.Right, Width = 320, BackColor = UI.A1 };
+        readonly Canvas view = new Canvas { Dock = DockStyle.Fill };
+        readonly Panel settings = new Panel { Dock = DockStyle.Fill, BackColor = UI.A0, Visible = false, AutoScroll = true };
+        int tab;            // 0 home, 1 giveaways, 2 accounts, 3 settings
+        int offersSeg;      // 0 now, 1 soon, 2 history
+        string sel;         // selected offer id
+        string cat = "c_general";
+
+        public MainForm(App app)
+        {
+            this.app = app;
+            Text = "FreeDrop";
+            ClientSize = new Size(1120, 720); MinimumSize = new Size(980, 640);
+            StartPosition = FormStartPosition.CenterScreen; BackColor = UI.A0; ForeColor = UI.T; Font = UI.F(9.5f);
+            Icon = UI.AppIcon(32, false);
+            UI.Dark(this);
+            Controls.Add(view); Controls.Add(settings); Controls.Add(side); Controls.Add(foot); Controls.Add(top);
+            top.Draw = DrawTop; view.Draw = DrawView; side.Draw = DrawSide; foot.Draw = DrawFoot;
+            var tick = new Timer { Interval = 30000 }; // countdowns
+            tick.Tick += (o, e) => { if (Visible) RefreshAll(); };
+            tick.Start();
+            FormClosing += (o, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); Program.Trim(); } };
+        }
+
+        public void RefreshAll() { top.Invalidate(); view.Invalidate(); side.Invalidate(); foot.Invalidate(); }
+
+        public void ShowTab(int t, string offerId = null)
+        {
+            tab = t; if (offerId != null) sel = offerId;
+            view.Visible = tab != 3; settings.Visible = tab == 3;
+            if (tab == 3) BuildSettings();
+            RefreshAll();
+        }
+
+        List<Offer> Active { get { var now = DateTime.UtcNow; return app.Offers.Where(o => o.ActiveAt(now) && (app.S.ShowDlc || !o.Dlc)).ToList(); } }
+        List<Offer> Upcoming { get { var now = DateTime.UtcNow; return app.Offers.Where(o => o.StartUtc > now && (app.S.ShowDlc || !o.Dlc)).ToList(); } }
+
+        Offer Selected
+        {
+            get
+            {
+                var a = Active;
+                return a.FirstOrDefault(o => o.Id == sel) ?? a.FirstOrDefault();
+            }
+        }
+
+        static string Kind(Offer o) { return L.S(o.Mystery ? "kind_mystery" : o.Dlc ? "kind_dlc" : "kind_game"); }
+
+        // ---------------- top bar ----------------
+        void DrawTop(Graphics g)
+        {
+            UI.Gift(g, new Rectangle(14, 13, 20, 20), UI.Pri);
+            string[] tabs = { L.S("tab_home"), L.S("tab_offers"), L.S("tab_accounts"), L.S("tab_settings") };
+            int x = 46;
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                int w = UI.W(tabs[i], UI.F(9.5f)) + 26;
+                var r = new Rectangle(x, 8, w, 30);
+                if (i == tab) UI.Fill(g, r, UI.A2, 6); else if (top.Hover(r)) UI.Fill(g, r, UI.A1, 6);
+                UI.Text(g, tabs[i], UI.F(9.5f), i == tab ? UI.T : UI.T2, r, center: true);
+                int k = i; top.Hot(r, () => ShowTab(k));
+                x += w + 4;
+            }
+            string st = app.Checking ? L.S("checking") : app.LastCheckLocal == DateTime.MinValue ? "" :
+                L.S("checked_at", app.LastCheckLocal.ToString("HH:mm"), app.NextCheckLocal.ToString("HH:mm"));
+            int sw = UI.W(st, UI.F(8.5f));
+            using (var b = new SolidBrush(app.Online ? UI.Ok : UI.Att)) g.FillEllipse(b, top.Width - sw - 30, 20, 7, 7);
+            UI.Text(g, st, UI.F(8.5f), UI.T2, new Rectangle(top.Width - sw - 16, 0, sw + 4, 46));
+            using (var p = new Pen(UI.Ln)) g.DrawLine(p, 0, top.Height - 1, top.Width, top.Height - 1);
+        }
+
+        // ---------------- footer ----------------
+        void DrawFoot(Graphics g)
+        {
+            using (var p = new Pen(UI.Ln)) g.DrawLine(p, 0, 0, foot.Width, 0);
+            var v = new Rectangle(14, 1, 150, 29);
+            UI.Text(g, "v" + Program.Version + " · GitHub", UI.F(8.5f), foot.Hover(v) ? UI.T : UI.T2, v);
+            foot.Hot(v, () => Process.Start("https://github.com/" + Updater.Repo));
+            if (app.Upd != null)
+            {
+                string s = L.S("upd_install", app.Upd.Version);
+                int w = UI.W(s, UI.F(9, true)) + 24;
+                foot.Button(g, new Rectangle(foot.Width / 2 - w / 2, 3, w, 24), s, false, app.InstallUpdate);
+            }
+            string n = L.S("no_servers");
+            UI.Text(g, n, UI.F(8.5f), UI.T2, new Rectangle(foot.Width - 14 - UI.W(n, UI.F(8.5f)) - 4, 1, UI.W(n, UI.F(8.5f)) + 4, 29));
+        }
+
+        // ---------------- right panel ----------------
+        void DrawSide(Graphics g)
+        {
+            using (var p = new Pen(UI.Ln)) g.DrawLine(p, 0, 0, 0, side.Height);
+            int x = 16, w = side.Width - 32, y = 16;
+            var o = Selected;
+            UI.Text(g, L.S("my_accounts", app.St.accounts.Count), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w - 100, 26));
+            int aw = UI.W(L.S("add"), UI.F(9, true)) + 22;
+            side.Button(g, new Rectangle(x + w - aw, y, aw, 28), L.S("add"), false, app.AddAccount);
+            y += 38;
+            int i = 0;
+            foreach (var a in app.St.accounts)
+            {
+                var r = new Rectangle(x, y, w, 40);
+                UI.Fill(g, r, side.Hover(r) ? UI.A3 : UI.A2, 6);
+                UI.Avatar(g, (++i).ToString(), x + 8, y + 7);
+                UI.Text(g, a.name, UI.F(9.5f), a.on ? UI.T : UI.T2, new Rectangle(x + 42, y, w - 170, 40));
+                string k, kind;
+                StatusOf(o, a, out k, out kind);
+                UI.Pill(g, L.S(k), kind, r.Right - 10, y + 9, true);
+                var acc = a; side.Hot(r, () => AccountMenu(acc, side, new Point(r.Right - 40, r.Bottom)));
+                y += 44;
+                if (y > side.Height - 330) break; // keep the status block visible with many accounts
+            }
+            if (app.St.accounts.Count == 0)
+            {
+                UI.Text(g, L.S("w_acc_hint"), UI.F(9), UI.T2, new Rectangle(x, y, w, 40), wrap: true); y += 44;
+            }
+            UI.Text(g, L.S("acc_hint"), UI.F(8.5f), UI.T2, new Rectangle(x, y + 2, w, 34), wrap: true);
+            y += 44;
+            using (var p = new Pen(UI.Ln)) g.DrawLine(p, x, y, x + w, y);
+            y += 12;
+            UI.Text(g, L.S("state"), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w, 24)); y += 28;
+            int signed = app.St.accounts.Count(a => a.signedIn);
+            Kv(g, x, ref y, w, L.S("internet"), app.Online ? L.S("online") : L.S("offline_s"), app.Online ? UI.T : UI.Att);
+            Kv(g, x, ref y, w, L.S("tab_accounts"), L.S("signed_in_n", signed, app.St.accounts.Count), signed < app.St.accounts.Count ? UI.Att : UI.T);
+            Kv(g, x, ref y, w, "WebView2", app.WebViewVersion != null ? L.S("found") : L.S("missing"), app.WebViewVersion != null ? UI.T : UI.Att);
+            Kv(g, x, ref y, w, L.S("updates"), app.Upd != null ? L.S("upd_have", app.Upd.Version) : L.S("upd_none"), UI.T);
+            y += 8;
+            using (var p = new Pen(UI.Ln)) g.DrawLine(p, x, y, x + w, y);
+            y += 12;
+            UI.Text(g, L.S("quick"), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w, 24)); y += 28;
+            Quick(g, x, ref y, w, L.S("q_check"), app.CheckNow);
+            Quick(g, x, ref y, w, L.S("q_panel"), app.ShowSidePanel);
+            Quick(g, x, ref y, w, L.S("q_log"), app.OpenLog);
+        }
+
+        void StatusOf(Offer o, Account a, out string key, out string kind)
+        {
+            string s = o == null ? "" : app.St.Status(o.Id, a.id);
+            if (!a.on) { key = "st_off"; kind = ""; }
+            else if (s == "got") { key = "st_got"; kind = "ok"; }
+            else if (s == "manual") { key = "st_manual"; kind = "okm"; }
+            else if (!a.signedIn) { key = "st_login"; kind = "att"; }
+            else { key = "st_not"; kind = ""; }
+        }
+
+        void Kv(Graphics g, int x, ref int y, int w, string k, string v, Color vc)
+        {
+            UI.Text(g, k, UI.F(9), UI.T2, new Rectangle(x, y, w / 2, 22));
+            UI.Text(g, v, UI.F(9), vc, new Rectangle(x + w / 2, y, w / 2, 22), right: true);
+            y += 24;
+        }
+
+        void Quick(Graphics g, int x, ref int y, int w, string text, Action a)
+        {
+            var r = new Rectangle(x, y, w, 32);
+            UI.Fill(g, r, side.Hover(r) ? UI.A3 : UI.A2, 6);
+            UI.Text(g, text, UI.F(9), UI.T, new Rectangle(x + 10, y, w - 40, 32));
+            UI.Text(g, "›", UI.F(11), UI.T2, new Rectangle(r.Right - 24, y, 16, 32));
+            side.Hot(r, a);
+            y += 36;
+        }
+
+        // ---------------- views ----------------
+        void DrawView(Graphics g)
+        {
+            if (tab == 0) DrawHome(g);
+            else if (tab == 1) DrawOffers(g);
+            else if (tab == 2) DrawAccounts(g);
+        }
+
+        void DrawHome(Graphics g)
+        {
+            int x = 20, w = view.Width - 40, y = 16;
+            UI.Text(g, L.S("home_title"), UI.F(14, true), UI.T, new Rectangle(x, y, w, 30)); y += 32;
+            UI.Text(g, L.S("app_sub"), UI.F(9.5f), UI.T2, new Rectangle(x, y, w, 20)); y += 30;
+            if (!app.Online && app.LastOkLocal != DateTime.MinValue)
+            {
+                var b = new Rectangle(x, y, w, 30);
+                UI.Fill(g, b, Color.FromArgb(36, UI.Att), 6);
+                UI.Text(g, L.S("offline", app.LastOkLocal.ToString("d MMM, HH:mm", L.Culture)), UI.F(9), UI.Att, Rectangle.Inflate(b, -12, 0));
+                y += 38;
+            }
+            var act = Active;
+            var s = Selected;
+            if (act.Count == 0)
+            {
+                var b = new Rectangle(x, y, w, 64);
+                UI.Fill(g, b, UI.A1, 8); UI.Stroke(g, b, UI.Ln, 8);
+                string msg = app.LastOkLocal == DateTime.MinValue ? L.S("no_data") : L.S("no_offers", app.LastOkLocal.ToString("HH:mm"));
+                UI.Text(g, msg, UI.F(10), UI.T2, Rectangle.Inflate(b, -16, 0));
+                y += 76;
+            }
+            foreach (var o in act)
+            {
+                if (o == s) y = BigCard(g, o, x, y, w) + 8;
+                else y = SmallCard(g, o, x, y, w) + 8;
+                if (y > view.Height - 200) break;
+            }
+            var up = Upcoming;
+            if (up.Count > 0 && y < view.Height - 100)
+            {
+                y += 6;
+                UI.Text(g, L.S("upcoming", up.Count), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w, 24)); y += 28;
+                int i = 0;
+                foreach (var o in up.Take(3))
+                {
+                    var r = new Rectangle(x, y, w, 34);
+                    if (i++ % 2 == 0) UI.Fill(g, r, Color.FromArgb(10, 255, 255, 255), 6);
+                    UI.Gift(g, new Rectangle(x + 10, y + 8, 18, 18), UI.T2);
+                    UI.Text(g, o.Mystery ? L.S("kind_mystery") + (o.Slug == null ? "" : " · " + o.Title) : o.Title, UI.F(9.5f), UI.T, new Rectangle(x + 38, y, w / 2, 34));
+                    UI.Text(g, L.S("starts", L.When(o.StartUtc), L.Span(o.StartUtc - DateTime.UtcNow)), UI.F(8.5f), UI.T2, new Rectangle(x + w / 2, y, w / 2 - 10, 34), right: true);
+                    y += 36;
+                }
+            }
+            var rec = Log.Recent(3);
+            if (rec.Count > 0 && y < view.Height - 80)
+            {
+                y += 10;
+                UI.Text(g, L.S("recent"), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w, 24)); y += 28;
+                int i = 0;
+                foreach (var e in rec)
+                {
+                    if (y > view.Height - 40) break;
+                    var r = new Rectangle(x, y, w, 32);
+                    if (i++ % 2 == 0) UI.Fill(g, r, Color.FromArgb(10, 255, 255, 255), 6);
+                    UI.Text(g, e.Value, UI.F(9), UI.T, new Rectangle(x + 12, y, w * 2 / 3, 32));
+                    UI.Text(g, L.Ago(e.Key), UI.F(8.5f), UI.T2, new Rectangle(x + w * 2 / 3, y, w / 3 - 12, 32), right: true);
+                    y += 34;
+                }
+            }
+        }
+
+        int BigCard(Graphics g, Offer o, int x, int y, int w)
+        {
+            var r = new Rectangle(x, y, w, 136);
+            UI.Fill(g, r, UI.A2, 8); UI.Stroke(g, r, Color.FromArgb(48, 255, 255, 255), 8);
+            UI.Cover(g, Covers.Get(o.ImageWide), new Rectangle(x + 12, y + 12, 200, 112), o.Title);
+            int tx = x + 228, cw = 230, tw = w - 228 - cw - 24;
+            int px = tx;
+            px += UI.Pill(g, L.S("now_free"), "tag", px, y + 14) + 6;
+            UI.Pill(g, Kind(o), "tag", px, y + 14);
+            UI.Text(g, o.Title, UI.F(13, true), UI.T, new Rectangle(tx, y + 40, tw, 28));
+            UI.Text(g, L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), UI.F(9), UI.T2, new Rectangle(tx, y + 68, tw, 20));
+            int n = app.St.Active.Count(), got = app.St.ReceivedCount(o.Id);
+            if (n > 0)
+            {
+                UI.Text(g, L.S("got_n", got, n), UI.F(8.5f), UI.T2, new Rectangle(tx, y + 96, 130, 20));
+                var bar = new Rectangle(tx + 132, y + 103, Math.Min(180, tw - 140), 6);
+                if (bar.Width > 20) { UI.Fill(g, bar, Color.FromArgb(22, 255, 255, 255), 3); UI.Fill(g, new Rectangle(bar.X, bar.Y, bar.Width * got / n, 6), UI.Ok, 3); }
+            }
+            int cx = r.Right - cw - 12;
+            int pend = app.St.Pending(o.Id).Count;
+            if (o.PriceAboveZero)
+                UI.Text(g, L.S("price_warn", o.Title), UI.F(8.5f), UI.Att, new Rectangle(cx, y + 12, cw, 64), wrap: true);
+            else if (n == 0)
+                view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("add_account"), true, app.AddAccount);
+            else if (pend > 0)
+            {
+                view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("start_claim", pend), true, () => app.StartClaim(o));
+                UI.Text(g, L.S("confirm_each"), UI.F(8), UI.T2, new Rectangle(cx, y + 54, cw, 18), center: true);
+            }
+            else UI.Pill(g, L.S("all_got"), "ok", cx + cw / 2 - UI.W(L.S("all_got"), UI.F(8.5f, true)) / 2 - 9, y + 24);
+            view.Button(g, new Rectangle(cx, y + 84, cw, 32), L.S("open_site"), false, () => Process.Start(o.PageUrl));
+            return r.Bottom;
+        }
+
+        int SmallCard(Graphics g, Offer o, int x, int y, int w)
+        {
+            var r = new Rectangle(x, y, w, 84);
+            UI.Fill(g, r, view.Hover(r) ? UI.A2 : UI.A1, 8); UI.Stroke(g, r, UI.Ln, 8);
+            UI.Cover(g, Covers.Get(o.ImageWide), new Rectangle(x + 12, y + 10, 114, 64), o.Title);
+            UI.Pill(g, Kind(o), "tag", x + 140, y + 10);
+            UI.Text(g, o.Title, UI.F(10, true), UI.T, new Rectangle(x + 140, y + 34, w - 360, 22));
+            UI.Text(g, L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), UI.F(8.5f), UI.T2, new Rectangle(x + 140, y + 56, w - 360, 20));
+            int n = app.St.Active.Count(), got = app.St.ReceivedCount(o.Id);
+            if (n > 0) UI.Pill(g, L.S("got_n", got, n), got == n ? "ok" : "", r.Right - 12, y + 31, true);
+            var id = o.Id; view.Hot(r, () => { sel = id; RefreshAll(); });
+            return r.Bottom;
+        }
+
+        void DrawOffers(Graphics g)
+        {
+            int x = 20, w = view.Width - 40, y = 16;
+            UI.Text(g, L.S("tab_offers"), UI.F(14, true), UI.T, new Rectangle(x, y, 300, 30));
+            string[] seg = { L.S("now_free"), L.S("soon"), "≡" };
+            seg[2] = L.Lang == "ru" ? "История" : L.Lang == "uk" ? "Історія" : "History";
+            int sx = x + w;
+            for (int i = seg.Length - 1; i >= 0; i--)
+            {
+                int sw = UI.W(seg[i], UI.F(9)) + 24; sx -= sw + 4;
+                var r = new Rectangle(sx, y, sw, 30);
+                if (i == offersSeg) UI.Fill(g, r, UI.A3, 6); else UI.Stroke(g, r, UI.Ln, 6);
+                UI.Text(g, seg[i], UI.F(9), i == offersSeg ? UI.T : UI.T2, r, center: true);
+                int k = i; view.Hot(r, () => { offersSeg = k; view.Invalidate(); });
+            }
+            y += 46;
+            int n = app.St.Active.Count();
+            var rows = new List<Tuple<string, string, string, string>>(); // title, sub, pill, kind
+            if (offersSeg == 0) foreach (var o in Active) rows.Add(Tuple.Create(o.Title, Kind(o) + " · " + L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), n > 0 ? L.S("got_n", app.St.ReceivedCount(o.Id), n) : "", app.St.ReceivedCount(o.Id) == n && n > 0 ? "ok" : ""));
+            if (offersSeg == 1) foreach (var o in Upcoming) rows.Add(Tuple.Create(o.Mystery && o.Slug == null ? L.S("kind_mystery") : o.Title, L.S("starts", L.When(o.StartUtc), L.Span(o.StartUtc - DateTime.UtcNow)), "", ""));
+            if (offersSeg == 2)
+                foreach (var h in Enumerable.Reverse(app.St.history))
+                {
+                    int got = app.St.accounts.Count(a => app.St.Received(h.id, a.id));
+                    DateTime e; DateTime.TryParse(h.endUtc, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out e);
+                    rows.Add(Tuple.Create(h.title, e == DateTime.MinValue ? "" : L.When(e), n > 0 ? L.S("got_n", got, n) : "", got == n && n > 0 ? "ok" : got > 0 ? "att" : ""));
+                }
+            int i2 = 0;
+            foreach (var t in rows)
+            {
+                if (y > view.Height - 40) break;
+                var r = new Rectangle(x, y, w, 40);
+                if (i2++ % 2 == 0) UI.Fill(g, r, Color.FromArgb(10, 255, 255, 255), 6);
+                // title | details | pill: details get all the room left of the pill
+                int pw = t.Item3.Length > 0 ? UI.W(t.Item3, UI.F(8.5f, true)) + 30 : 0;
+                UI.Text(g, t.Item1, UI.F(9.5f, true), UI.T, new Rectangle(x + 12, y, w / 3 - 12, 40));
+                UI.Text(g, t.Item2, UI.F(9), UI.T2, new Rectangle(x + w / 3, y, w - w / 3 - pw - 12, 40));
+                if (t.Item3.Length > 0) UI.Pill(g, t.Item3, t.Item4, r.Right - 12, y + 9, true);
+                y += 42;
+            }
+            if (rows.Count == 0) UI.Text(g, "—", UI.F(10), UI.T2, new Rectangle(x, y, w, 30));
+        }
+
+        void DrawAccounts(Graphics g)
+        {
+            int x = 20, w = view.Width - 40, y = 16;
+            UI.Text(g, L.S("tab_accounts"), UI.F(14, true), UI.T, new Rectangle(x, y, 300, 30));
+            int aw = UI.W(L.S("add_account"), UI.F(9, true)) + 28;
+            view.Button(g, new Rectangle(x + w - aw, y, aw, 32), L.S("add_account"), false, app.AddAccount);
+            y += 48;
+            int i = 0;
+            foreach (var a in app.St.accounts.ToList())
+            {
+                var r = new Rectangle(x, y, w, 52);
+                UI.Fill(g, r, UI.A1, 8); UI.Stroke(g, r, UI.Ln, 8);
+                UI.Avatar(g, (++i).ToString(), x + 12, y + 13);
+                UI.Text(g, a.name, UI.F(10, true), a.on ? UI.T : UI.T2, new Rectangle(x + 50, y + 6, 260, 22));
+                UI.Text(g, a.signedIn ? L.S("signed") : L.S("need_signin"), UI.F(8.5f), a.signedIn ? UI.T2 : UI.Att, new Rectangle(x + 50, y + 26, 260, 20));
+                var acc = a;
+                int bx = r.Right - 12;
+                var more = new Rectangle(bx - 34, y + 11, 34, 30); bx -= 42;
+                view.Button(g, more, "⋯", false, () => AccountMenu(acc, view, new Point(more.Left, more.Bottom)));
+                string sb = a.signedIn ? L.S("signin_again") : L.S("signin");
+                int sbw = UI.W(sb, UI.F(9, true)) + 26;
+                view.Button(g, new Rectangle(bx - sbw, y + 11, sbw, 30), sb, false, () => app.SignIn(acc)); bx -= sbw + 18;
+                // takes part: switch drawn in place
+                var sw = new Rectangle(bx - 42, y + 15, 42, 22);
+                using (var p = UI.Round(sw, 11))
+                {
+                    if (a.on) using (var b = new SolidBrush(UI.Sw)) g.FillPath(b, p); else using (var pen = new Pen(UI.T2, 1.3f)) g.DrawPath(pen, p);
+                }
+                using (var k = new SolidBrush(a.on ? UI.T : UI.T2)) g.FillEllipse(k, a.on ? sw.Right - 18 : sw.X + 4, sw.Y + 4, 14, 14);
+                view.Hot(sw, () => { acc.on = !acc.on; app.Save(); RefreshAll(); });
+                string tp = L.S("participates");
+                UI.Text(g, tp, UI.F(8.5f), UI.T2, new Rectangle(sw.X - UI.W(tp, UI.F(8.5f)) - 12, y, UI.W(tp, UI.F(8.5f)) + 4, 52));
+                y += 60;
+                if (y > view.Height - 120) break;
+            }
+            if (app.St.accounts.Count == 0) { UI.Text(g, L.S("w_acc_hint"), UI.F(10), UI.T2, new Rectangle(x, y, w, 30)); y += 40; }
+            y += 6;
+            UI.Text(g, L.S("tos_note"), UI.F(9), UI.T2, new Rectangle(x, y, w, 40), wrap: true);
+        }
+
+        public void AccountMenu(Account a, Control owner, Point at)
+        {
+            var m = new ContextMenuStrip();
+            m.Items.Add(a.signedIn ? L.S("signin_again") : L.S("signin"), null, (o, e) => app.SignIn(a));
+            m.Items.Add(L.S("rename"), null, (o, e) => app.Rename(a));
+            var so = Selected;
+            if (so != null && app.St.Status(so.Id, a.id) != "")
+                m.Items.Add(L.S("unmark"), null, (o, e) => { Dictionary<string, string> mm; if (app.St.claims.TryGetValue(so.Id, out mm)) mm.Remove(a.id); app.Save(); RefreshAll(); });
+            int idx = app.St.accounts.IndexOf(a);
+            if (idx > 0) m.Items.Add(L.S("move_up"), null, (o, e) => { app.St.accounts.RemoveAt(idx); app.St.accounts.Insert(idx - 1, a); app.Save(); RefreshAll(); });
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(L.S("signout"), null, (o, e) => app.SignOut(a));
+            m.Items.Add(L.S("remove"), null, (o, e) => app.RemoveAccount(a));
+            m.Show(owner, at);
+        }
+
+        // ---------------- settings: categories on the left, real controls on the right ----------------
+        void BuildSettings()
+        {
+            settings.SuspendLayout();
+            foreach (Control c in settings.Controls.Cast<Control>().ToList()) c.Dispose();
+            settings.Controls.Clear();
+            var cats = new Canvas { Location = new Point(16, 16), Size = new Size(200, 330), BackColor = UI.A0 };
+            string[] keys = { "c_general", "c_offers", "c_notify", "c_widgets", "c_data", "c_updates" };
+            cats.Draw = g =>
+            {
+                int y = 0;
+                foreach (var k in keys)
+                {
+                    var r = new Rectangle(0, y, 196, 36);
+                    if (k == cat) UI.Fill(g, r, UI.A2, 6); else if (cats.Hover(r)) UI.Fill(g, r, UI.A1, 6);
+                    UI.Text(g, L.S(k), UI.F(9.5f), k == cat ? UI.T : UI.T2, new Rectangle(12, y, 180, 36));
+                    string kk = k; cats.Hot(r, () => { cat = kk; BuildSettings(); });
+                    y += 40;
+                }
+            };
+            settings.Controls.Add(cats);
+            var card = new Panel { Location = new Point(232, 16), Size = new Size(Math.Max(420, settings.Width - 260), 420), BackColor = UI.A1 };
+            settings.Controls.Add(card);
+            int yy = 12;
+            var S = app.S;
+            Action save = () => { S.Save(); app.SettingsChanged(); };
+            if (cat == "c_general")
+            {
+                var t = Tg(card, ref yy, L.S("s_autostart"), S.Autostart); t.Changed += () => { S.Autostart = t.Checked; Setup.ApplyAutostart(S); save(); };
+                string[] langs = { "auto", "ru", "uk", "en" };
+                var sg = Sg(card, ref yy, L.S("s_lang"), new[] { L.S("s_auto"), "RU", "UA", "EN" }, Math.Max(0, Array.IndexOf(langs, S.Lang)));
+                sg.Changed += () => { S.Lang = langs[sg.Selected]; L.Apply(S); save(); BuildSettings(); RefreshAll(); };
+            }
+            else if (cat == "c_offers")
+            {
+                int[] hrs = { 3, 6, 12 };
+                var sg = Sg(card, ref yy, L.S("s_every"), new[] { "3 " + L.S("u_h"), "6 " + L.S("u_h"), "12 " + L.S("u_h") }, Array.IndexOf(hrs, S.CheckHours));
+                sg.Changed += () => { S.CheckHours = hrs[sg.Selected]; save(); };
+                var t1 = Tg(card, ref yy, L.S("s_atchange"), S.CheckAtChange); t1.Changed += () => { S.CheckAtChange = t1.Checked; save(); };
+                var t2 = Tg(card, ref yy, L.S("s_dlc"), S.ShowDlc); t2.Changed += () => { S.ShowDlc = t2.Checked; save(); RefreshAll(); };
+                var cm = Sg(card, ref yy, L.S("s_claim_mode"), new[] { L.S("cm_manual"), L.S("cm_auto") }, S.AutoClick ? 1 : 0);
+                cm.Changed += () =>
+                {
+                    if (cm.Selected == 1 && !App.ConfirmAuto()) { cm.Selected = 0; return; }
+                    S.AutoClick = cm.Selected == 1; save();
+                };
+                Note(card, ref yy, L.S("cm_manual_note"));
+                Note(card, ref yy, L.S("s_auto_warn"));
+                Note(card, ref yy, L.S("s_region") + ": " + Epic.Country);
+            }
+            else if (cat == "c_notify")
+            {
+                var t1 = Tg(card, ref yy, L.S("s_new"), S.NotifyNew); t1.Changed += () => { S.NotifyNew = t1.Checked; save(); };
+                int[] rh = { 1, 6, 0 };
+                var sg = Sg(card, ref yy, L.S("s_remind"), new[] { "1 " + L.S("u_h"), "6 " + L.S("u_h"), L.S("s_none") }, Array.IndexOf(rh, S.RemindHours));
+                sg.Changed += () => { S.RemindHours = rh[sg.Selected]; save(); };
+                var t3 = Tg(card, ref yy, L.S("s_games"), S.QuietInGames); t3.Changed += () => { S.QuietInGames = t3.Checked; save(); };
+                Note(card, ref yy, L.S("w_notif") + ": " + (Toast.Enabled ? L.S("found") : L.S("missing")));
+            }
+            else if (cat == "c_widgets")
+            {
+                var pm = Sg(card, ref yy, L.S("s_panel_mode"), new[] { L.S("pm_need"), L.S("pm_always"), L.S("pm_never") }, S.PanelMode);
+                pm.Changed += () => { S.PanelMode = pm.Selected; save(); };
+                Note(card, ref yy, L.S("pm_hint"));
+                var scr = Screen.AllScreens;
+                if (scr.Length > 1)
+                {
+                    var names = new[] { L.S("scr_main") }.Concat(Enumerable.Range(1, scr.Length).Select(i => L.S("scr_n", i))).ToArray();
+                    int cur = S.PanelScreen == "" ? 0 : Array.FindIndex(scr, x => x.DeviceName == S.PanelScreen) + 1;
+                    var sc = Sg(card, ref yy, L.S("s_screen"), names, Math.Max(0, cur));
+                    sc.Changed += () => { S.PanelScreen = sc.Selected == 0 ? "" : scr[sc.Selected - 1].DeviceName; save(); };
+                }
+                var sg = Sg(card, ref yy, L.S("s_side"), new[] { L.S("s_left"), L.S("s_right") }, S.PanelRight ? 1 : 0);
+                sg.Changed += () => { S.PanelRight = sg.Selected == 1; save(); };
+                var t2 = Tg(card, ref yy, L.S("s_collapsed"), S.PanelCollapsed); t2.Changed += () => { S.PanelCollapsed = t2.Checked; save(); };
+                Note(card, ref yy, L.S("s_v11"));
+            }
+            else if (cat == "c_data")
+            {
+                Btn(card, ref yy, L.S("s_folder") + ": %LOCALAPPDATA%\\FreeDrop", L.S("s_open"), () => Process.Start("explorer.exe", Settings.Dir));
+                Btn(card, ref yy, L.S("q_log"), L.S("s_open"), app.OpenLog);
+                Btn(card, ref yy, L.S("s_wipe"), L.S("s_wipe_btn"), app.WipeAll);
+                Note(card, ref yy, L.S("not_epic"));
+            }
+            else if (cat == "c_updates")
+            {
+                var t1 = Tg(card, ref yy, L.S("s_upd_auto"), S.CheckUpdates); t1.Changed += () => { S.CheckUpdates = t1.Checked; save(); };
+                Note(card, ref yy, L.S("s_upd_sig"));
+                Label res = null;
+                Btn(card, ref yy, L.S("about_line", Program.Version), L.S("upd_check"), () => app.CheckUpdateNow(msg => { if (res != null) res.Text = msg; }));
+                res = new Label { Location = new Point(16, yy), Size = new Size(card.Width - 32, 24), ForeColor = UI.T2, Font = UI.F(9), BackColor = UI.A1 };
+                card.Controls.Add(res); yy += 28;
+            }
+            card.Height = yy + 12;
+            settings.ResumeLayout();
+        }
+
+        static Toggle Tg(Panel card, ref int y, string text, bool val)
+        {
+            card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - 100, 40), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T, Font = UI.F(9.5f), BackColor = UI.A1 });
+            var t = new Toggle { Checked = val, BackColor = UI.A1 };
+            t.Location = new Point(card.Width - 16 - t.Width, y + 9);
+            card.Controls.Add(t);
+            y += 46; return t;
+        }
+
+        static Segmented Sg(Panel card, ref int y, string text, string[] items, int sel)
+        {
+            var s = new Segmented(items, Math.Max(0, sel)) { BackColor = UI.A1 };
+            card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - s.Width - 48, 40), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T, Font = UI.F(9.5f), BackColor = UI.A1 });
+            s.Location = new Point(card.Width - 16 - s.Width, y + 5);
+            card.Controls.Add(s);
+            y += 46; return s;
+        }
+
+        static void Btn(Panel card, ref int y, string text, string btn, Action a)
+        {
+            card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - 180, 40), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T, Font = UI.F(9.5f), BackColor = UI.A1 });
+            var c = new Canvas { BackColor = UI.A1, Size = new Size(UI.W(btn, UI.F(9, true)) + 30, 32) };
+            c.Location = new Point(card.Width - 16 - c.Width, y + 4);
+            c.Draw = g => c.Button(g, new Rectangle(0, 0, c.Width, c.Height), btn, false, a);
+            card.Controls.Add(c);
+            y += 46;
+        }
+
+        static void Note(Panel card, ref int y, string text)
+        {
+            int h = Math.Max(40, TextRenderer.MeasureText(text, UI.F(9), new Size(card.Width - 32, 0), TextFormatFlags.WordBreak).Height + 10);
+            card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - 32, h), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T2, Font = UI.F(9), BackColor = UI.A1 });
+            y += h + 4;
+        }
+
+        protected override void OnResize(EventArgs e) { base.OnResize(e); if (tab == 3 && settings.Visible) BuildSettings(); }
+    }
+
+    // One-line text input in the app's style (account names)
+    class AskForm : Form
+    {
+        readonly TextBox box = new TextBox();
+        public string Value { get { return box.Text.Trim(); } }
+
+        public AskForm(string title, string value)
+        {
+            Text = "FreeDrop"; ClientSize = new Size(420, 130);
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
+            StartPosition = FormStartPosition.CenterParent; BackColor = UI.A0; ForeColor = UI.T; Font = UI.F(9.5f);
+            UI.Dark(this);
+            Controls.Add(new Label { Text = title, Location = new Point(16, 12), Size = new Size(388, 22), ForeColor = UI.T2 });
+            box.SetBounds(16, 40, 388, 28); box.Text = value; box.MaxLength = 40;
+            box.BackColor = UI.A2; box.ForeColor = UI.T; box.BorderStyle = BorderStyle.FixedSingle;
+            Controls.Add(box);
+            var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, FlatStyle = FlatStyle.Flat, BackColor = UI.Pri, ForeColor = UI.PriText };
+            ok.SetBounds(284, 84, 120, 32); ok.FlatAppearance.BorderSize = 0;
+            Controls.Add(ok); AcceptButton = ok;
+        }
+    }
+}
