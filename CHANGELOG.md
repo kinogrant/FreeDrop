@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 — 2026-12-20
+
+- Update notice: version and update state in the footer, "Update to x" button, a banner on Home and a one-time tray notice when a new version is out
+- If claiming gets stuck and a newer version exists, FreeDrop asks to update (Epic may have changed its page); otherwise it points to GitHub Issues
+- Two claim modes as an explicit choice in Settings and Setup: Manual — by Epic's rules (default) and Automatic — ban risk; manual mode also notices success and moves to the next account
+- Log opens in its own window inside the app
+- Game card fits narrow windows; text in pills, circles and buttons is centred; the status dot sits on the tab line
+- "Recent activity" shows changes only, not every routine check
+- Side panel: show only while something is left to claim / always / never, monitor choice, "Hide until a new giveaway"
+
 ## 1.0.0 — 2026-12-20
 
 First public release.
