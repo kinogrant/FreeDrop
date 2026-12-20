@@ -59,9 +59,25 @@ namespace FreeDrop
 
         public static void Text(Graphics g, string s, Font f, Color c, Rectangle r, bool right = false, bool center = false, bool wrap = false)
         {
+            if (center && !wrap) { Centered(g, s, f, c, r); return; }
             var fl = TextFormatFlags.NoPrefix | (wrap ? TextFormatFlags.WordBreak : TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter)
                 | (right ? TextFormatFlags.Right : center ? TextFormatFlags.HorizontalCenter : TextFormatFlags.Left);
             TextRenderer.DrawText(g, s, f, r, c, fl);
+        }
+
+        // Optical centering for pills, circles and buttons: the middle of capital letters and digits sits
+        // exactly on the middle of the box (GDI's own vertical centering puts them 1–2 px low)
+        static void Centered(Graphics g, string s, Font f, Color c, Rectangle r)
+        {
+            var fl = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine;
+            int w = Math.Min(TextRenderer.MeasureText(g, s, f, Size.Empty, fl).Width, r.Width);
+            var ff = f.FontFamily;
+            float em = f.SizeInPoints * g.DpiY / 72f;
+            float ascent = em * ff.GetCellAscent(f.Style) / ff.GetEmHeight(f.Style);
+            float cap = em * 0.70f; // Segoe UI cap height
+            int top = (int)Math.Round(r.Y + r.Height / 2f + cap / 2f - ascent);
+            int left = r.X + (r.Width - w) / 2;
+            TextRenderer.DrawText(g, s, f, new Rectangle(left, top, w + 1, (int)Math.Ceiling(em * 1.4f)), c, fl | TextFormatFlags.EndEllipsis);
         }
 
         public static int W(string s, Font f) { return TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width; }

@@ -275,7 +275,7 @@ namespace FreeDrop
                 view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("start_claim", pend), true, () => app.StartClaim(o));
                 UI.Text(g, L.S("confirm_each"), UI.F(8), UI.T2, new Rectangle(cx, y + 54, cw, 18), center: true);
             }
-            else UI.Pill(g, L.S("all_got"), "ok", cx + cw / 2 - UI.W(L.S("all_got"), UI.F(8.5f, true)) / 2 - 9, y + 24);
+            else UI.Pill(g, L.S("all_got"), "ok", cx + cw / 2 - UI.W(L.S("all_got"), UI.F(8.5f, true)) / 2 - 9, y + 14); // same line as the tags
             view.Button(g, new Rectangle(cx, y + 84, cw, 32), L.S("open_site"), false, () => Process.Start(o.PageUrl));
             return r.Bottom;
         }
