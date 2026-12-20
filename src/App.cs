@@ -354,10 +354,17 @@ namespace FreeDrop
 
         void CheckUpdate(Action<string> result)
         {
-            Task.Run(() => { try { return Tuple.Create(Updater.Latest(), ""); } catch (InvalidDataException) { return Tuple.Create((UpdateInfo)null, "bad"); } })
+            Log.Write("update check: start");
+            Task.Run(() =>
+            {
+                try { return Tuple.Create(Updater.Latest(), ""); }
+                catch (InvalidDataException) { return Tuple.Create((UpdateInfo)null, "bad"); }
+                catch (Exception e) { Log.Write("update check failed: " + e.GetType().Name + " " + e.Message); return Tuple.Create((UpdateInfo)null, "fail"); }
+            })
                 .ContinueWith(t => ui.BeginInvoke((Action)(() =>
                 {
                     var u = t.Result.Item1;
+                    Log.Write("update check: " + (u != null ? "release " + u.Version : t.Result.Item2 == "" ? "no release" : t.Result.Item2));
                     if (t.Result.Item2 == "bad") { Log.Write("update rejected: signature"); if (result != null) result(L.S("upd_bad")); return; }
                     if (u != null && Updater.IsNewer(u.Version))
                     {
