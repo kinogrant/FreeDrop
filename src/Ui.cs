@@ -80,6 +80,17 @@ namespace FreeDrop
             TextRenderer.DrawText(g, s, f, new Rectangle(left, top, w + 1, (int)Math.Ceiling(em * 1.4f)), c, fl | TextFormatFlags.EndEllipsis);
         }
 
+        // Left-aligned text whose capital letters are centred on the line y = cy (for dots and icons next to text)
+        public static void TextMid(Graphics g, string s, Font f, Color c, int x, int cy, int width)
+        {
+            var fl = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+            var ff = f.FontFamily;
+            float em = f.SizeInPoints * g.DpiY / 72f;
+            float ascent = em * ff.GetCellAscent(f.Style) / ff.GetEmHeight(f.Style);
+            int top = (int)Math.Round(cy + em * 0.70f / 2f - ascent);
+            TextRenderer.DrawText(g, s, f, new Rectangle(x, top, width, (int)Math.Ceiling(em * 1.4f)), c, fl);
+        }
+
         public static int W(string s, Font f) { return TextRenderer.MeasureText(s, f, Size.Empty, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width; }
 
         // Status pill: kind "ok" | "okm" (outlined) | "att" | "err" | "" (neutral) | "tag"

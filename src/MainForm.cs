@@ -80,8 +80,9 @@ namespace FreeDrop
             string st = app.Checking ? L.S("checking") : app.LastCheckLocal == DateTime.MinValue ? "" :
                 L.S("checked_at", app.LastCheckLocal.ToString("HH:mm"), app.NextCheckLocal.ToString("HH:mm"));
             int sw = UI.W(st, UI.F(8.5f));
-            using (var b = new SolidBrush(app.Online ? UI.Ok : UI.Att)) g.FillEllipse(b, top.Width - sw - 30, 20, 7, 7);
-            UI.Text(g, st, UI.F(8.5f), UI.T2, new Rectangle(top.Width - sw - 16, 0, sw + 4, 46));
+            int mid = 23; // the middle of the tab buttons (8 + 30 / 2)
+            using (var b = new SolidBrush(app.Online ? UI.Ok : UI.Att)) g.FillEllipse(b, top.Width - sw - 30, mid - 4, 8, 8);
+            UI.TextMid(g, st, UI.F(8.5f), UI.T2, top.Width - sw - 16, mid, sw + 4);
             using (var p = new Pen(UI.Ln)) g.DrawLine(p, 0, top.Height - 1, top.Width, top.Height - 1);
         }
 
