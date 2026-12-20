@@ -90,15 +90,24 @@ namespace FreeDrop
         void DrawFoot(Graphics g)
         {
             using (var p = new Pen(UI.Ln)) g.DrawLine(p, 0, 0, foot.Width, 0);
-            var v = new Rectangle(14, 1, 150, 29);
-            UI.Text(g, "v" + Program.Version + " · GitHub", UI.F(8.5f), foot.Hover(v) ? UI.T : UI.T2, v);
-            foot.Hot(v, () => Process.Start("https://github.com/" + Updater.Repo));
+            // left: version and update state; click = check now
+            string vs = "v" + Program.Version + " · " + (app.Upd != null ? L.S("upd_have", app.Upd.Version) : app.UpdMsg ?? L.S("upd_check_link"));
+            int vw = UI.W(vs, UI.F(8.5f)) + 6;
+            var v = new Rectangle(14, 1, vw, 29);
+            if (app.Upd != null) using (var b = new SolidBrush(UI.Pri)) g.FillEllipse(b, 14, 11, 8, 8);
+            UI.Text(g, vs, UI.F(8.5f), app.Upd != null ? UI.T : foot.Hover(v) ? UI.T : UI.T2, app.Upd != null ? new Rectangle(28, 1, vw, 29) : v);
+            if (app.Upd == null) foot.Hot(v, () => app.CheckUpdateNow(m => { app.UpdMsg = m; foot.Invalidate(); }));
+            int x2 = (app.Upd != null ? 28 : 14) + vw + 8;
             if (app.Upd != null)
             {
                 string s = L.S("upd_install", app.Upd.Version);
                 int w = UI.W(s, UI.F(9, true)) + 24;
-                foot.Button(g, new Rectangle(foot.Width / 2 - w / 2, 3, w, 24), s, false, app.InstallUpdate);
+                foot.Button(g, new Rectangle(x2, 3, w, 24), s, false, app.InstallUpdate);
+                x2 += w + 12;
             }
+            var gh = new Rectangle(x2, 1, UI.W("GitHub", UI.F(8.5f)) + 6, 29);
+            UI.Text(g, "GitHub", UI.F(8.5f), foot.Hover(gh) ? UI.T : UI.T2, gh);
+            foot.Hot(gh, () => Process.Start("https://github.com/" + Updater.Repo));
             string n = L.S("no_servers");
             UI.Text(g, n, UI.F(8.5f), UI.T2, new Rectangle(foot.Width - 14 - UI.W(n, UI.F(8.5f)) - 4, 1, UI.W(n, UI.F(8.5f)) + 4, 29));
         }
@@ -190,6 +199,16 @@ namespace FreeDrop
             int x = 20, w = view.Width - 40, y = 16;
             UI.Text(g, L.S("home_title"), UI.F(14, true), UI.T, new Rectangle(x, y, w, 30)); y += 32;
             UI.Text(g, L.S("app_sub"), UI.F(9.5f), UI.T2, new Rectangle(x, y, w, 20)); y += 30;
+            if (app.Upd != null)
+            {
+                var ub = new Rectangle(x, y, w, 40);
+                UI.Fill(g, ub, Color.FromArgb(34, UI.Pri), 8);
+                UI.Text(g, L.S("upd_banner", app.Upd.Version), UI.F(9.5f), UI.T, new Rectangle(x + 14, y, w - 200, 40));
+                string bt = L.S("upd_install", app.Upd.Version);
+                int bw = UI.W(bt, UI.F(9, true)) + 28;
+                view.Button(g, new Rectangle(ub.Right - bw - 6, y + 5, bw, 30), bt, false, app.InstallUpdate);
+                y += 48;
+            }
             if (!app.Online && app.LastOkLocal != DateTime.MinValue)
             {
                 var b = new Rectangle(x, y, w, 30);
@@ -251,13 +270,17 @@ namespace FreeDrop
         {
             var r = new Rectangle(x, y, w, 136);
             UI.Fill(g, r, UI.A2, 8); UI.Stroke(g, r, Color.FromArgb(48, 255, 255, 255), 8);
-            UI.Cover(g, Covers.Get(o.ImageWide), new Rectangle(x + 12, y + 12, 200, 112), o.Title);
-            int tx = x + 228, cw = 230, tw = w - 228 - cw - 24;
+            // narrow window: smaller cover and action column, so the title keeps its room
+            bool narrow = w < 760;
+            int cvw = narrow ? 160 : 200, cw = narrow ? 200 : 230;
+            UI.Cover(g, Covers.Get(o.ImageWide), new Rectangle(x + 12, y + 12 + (112 - cvw * 9 / 16) / 2, cvw, cvw * 9 / 16), o.Title);
+            int tx = x + 12 + cvw + 16, tw = r.Right - 12 - cw - 12 - tx;
             int px = tx;
             px += UI.Pill(g, L.S("now_free"), "tag", px, y + 14) + 6;
-            UI.Pill(g, Kind(o), "tag", px, y + 14);
+            bool kindPill = px + UI.W(Kind(o), UI.F(8.5f, true)) + 18 <= tx + tw;
+            if (kindPill) UI.Pill(g, Kind(o), "tag", px, y + 14); // no room: the kind goes into the line below
             UI.Text(g, o.Title, UI.F(13, true), UI.T, new Rectangle(tx, y + 40, tw, 28));
-            UI.Text(g, L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), UI.F(9), UI.T2, new Rectangle(tx, y + 68, tw, 20));
+            UI.Text(g, (kindPill ? "" : Kind(o) + " · ") + L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), UI.F(9), UI.T2, new Rectangle(tx, y + 68, tw, 20));
             int n = app.St.Active.Count(), got = app.St.ReceivedCount(o.Id);
             if (n > 0)
             {
@@ -276,7 +299,7 @@ namespace FreeDrop
                 view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("start_claim", pend), true, () => app.StartClaim(o));
                 UI.Text(g, L.S("confirm_each"), UI.F(8), UI.T2, new Rectangle(cx, y + 54, cw, 18), center: true);
             }
-            else UI.Pill(g, L.S("all_got"), "ok", cx + cw / 2 - UI.W(L.S("all_got"), UI.F(8.5f, true)) / 2 - 9, y + 14); // same line as the tags
+            else UI.Pill(g, L.S("all_got"), "ok", r.Right - 12, y + 14, true); // same line as the tags, right edge of the action column
             view.Button(g, new Rectangle(cx, y + 84, cw, 32), L.S("open_site"), false, () => Process.Start(o.PageUrl));
             return r.Bottom;
         }
@@ -548,6 +571,35 @@ namespace FreeDrop
             var ok = new Button { Text = "OK", DialogResult = DialogResult.OK, FlatStyle = FlatStyle.Flat, BackColor = UI.Pri, ForeColor = UI.PriText };
             ok.SetBounds(284, 84, 120, 32); ok.FlatAppearance.BorderSize = 0;
             Controls.Add(ok); AcceptButton = ok;
+        }
+    }
+
+    // Journal inside the app: newest first, read-only; the file itself stays in %LOCALAPPDATA%\FreeDrop\log.txt
+    class LogForm : Form
+    {
+        readonly TextBox box = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, BorderStyle = BorderStyle.None, WordWrap = true };
+
+        public LogForm()
+        {
+            Text = "FreeDrop — " + L.S("q_log").ToLower();
+            ClientSize = new Size(760, 520); StartPosition = FormStartPosition.CenterScreen;
+            BackColor = UI.A0; ForeColor = UI.T; Icon = UI.AppIcon(32, false);
+            UI.Dark(this);
+            box.BackColor = UI.A0; box.ForeColor = UI.T; box.Font = new Font("Consolas", 9.5f);
+            var bar = new Canvas { Dock = DockStyle.Bottom, Height = 44 };
+            bar.Draw = g =>
+            {
+                bar.Button(g, new Rectangle(12, 6, 150, 32), L.S("s_folder"), false, () => Process.Start("explorer.exe", "/select,\"" + Log.FilePath + "\""));
+                bar.Button(g, new Rectangle(170, 6, 120, 32), "⟳", false, Reload);
+            };
+            Controls.Add(box); Controls.Add(bar);
+        }
+
+        public void Reload()
+        {
+            try { box.Text = File.Exists(Log.FilePath) ? string.Join(Environment.NewLine, File.ReadAllLines(Log.FilePath).Reverse().Take(1000)) : "—"; }
+            catch (Exception e) { box.Text = e.Message; }
+            box.SelectionStart = 0; box.SelectionLength = 0;
         }
     }
 }

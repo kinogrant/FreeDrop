@@ -33,6 +33,8 @@ namespace FreeDrop
         public bool Online = true, Checking;
         public DateTime LastOkLocal = DateTime.MinValue, LastCheckLocal = DateTime.MinValue, NextCheckLocal = DateTime.MinValue;
         public UpdateInfo Upd;
+        public string UpdMsg;                // last result of a manual check, shown in the footer
+        public static App Current;
         public string WebViewVersion;
         readonly NotifyIcon icon = new NotifyIcon();
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 60000 };
@@ -42,9 +44,11 @@ namespace FreeDrop
         SidePanel panel;
         DateTime nextCheckUtc = DateTime.UtcNow.AddSeconds(4), nextUpdUtc = DateTime.UtcNow.AddSeconds(40);
         int failStreak, lastPending = -1;
+        string lastOffersSig;
 
         public App(Settings s, bool show, string arg)
         {
+            Current = this;
             S = s; St = State.Load();
             ui.CreateControl();
             var h = ui.Handle;
@@ -143,13 +147,16 @@ namespace FreeDrop
                     var now = DateTime.UtcNow;
                     foreach (var o in Offers.Where(x => x.ActiveAt(now)))
                         if (!St.history.Any(h => h.id == o.Id)) St.history.Add(new HistItem { id = o.Id, title = o.Title, endUtc = o.EndUtc.ToString("o") });
-                    Log.Event(L.S("log_check", Offers.Count(x => x.ActiveAt(now))));
+                    // "Recent activity" shows changes, not every routine check
+                    string sig = string.Join(",", Offers.Where(x => x.ActiveAt(now)).Select(x => x.Id));
+                    if (sig != lastOffersSig) { if (lastOffersSig != null || Log.Recent(1).Count == 0) Log.Event(L.S("log_check", Offers.Count(x => x.ActiveAt(now)))); lastOffersSig = sig; }
+                    else Log.Write("check: no changes");
                     var urls = Offers.Select(x => x.ImageWide).Where(u => u != null).Distinct().ToList();
                     Task.Run(() => { foreach (var u in urls) Covers.Download(u); }).ContinueWith(_ => ui.BeginInvoke((Action)Refresh));
                     NotifyNew();
                     UpdatePanelVisibility();
                 }
-                else { failStreak++; Log.Event(L.S("log_fail")); }
+                else { failStreak++; if (failStreak == 1) Log.Event(L.S("log_fail")); else Log.Write("check failed again"); }
                 nextCheckUtc = ComputeNext(r.Ok);
                 NextCheckLocal = nextCheckUtc.ToLocalTime();
                 Save();
@@ -326,7 +333,12 @@ namespace FreeDrop
             return MessageBox.Show(L.S("s_auto_warn") + "\n\n" + L.S("cm_confirm"), "FreeDrop", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
-        public void OpenLog() { if (File.Exists(Log.FilePath)) Process.Start("notepad.exe", "\"" + Log.FilePath + "\""); }
+        public void OpenLog()
+        {
+            if (logForm == null || logForm.IsDisposed) logForm = new LogForm();
+            logForm.Reload(); logForm.Show(); logForm.Activate();
+        }
+        LogForm logForm;
 
         public void WipeAll()
         {
@@ -347,8 +359,14 @@ namespace FreeDrop
                 {
                     var u = t.Result.Item1;
                     if (t.Result.Item2 == "bad") { Log.Write("update rejected: signature"); if (result != null) result(L.S("upd_bad")); return; }
-                    if (u != null && Updater.IsNewer(u.Version)) { Upd = u; Refresh(); if (result != null) result(L.S("upd_install", u.Version)); }
-                    else if (result != null) result(u == null && !Online ? L.S("upd_fail") : L.S("upd_latest", Program.Version));
+                    if (u != null && Updater.IsNewer(u.Version))
+                    {
+                        bool first = Upd == null;
+                        Upd = u; Refresh();
+                        if (result != null) result(L.S("upd_install", u.Version));
+                        else if (first && !Quiet) icon.ShowBalloonTip(8000, "FreeDrop", L.S("upd_banner", u.Version), ToolTipIcon.Info);
+                    }
+                    else if (result != null) result(u == null && !Online ? L.S("upd_fail") : L.S("upd_latest"));
                 })));
         }
 

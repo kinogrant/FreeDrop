@@ -372,7 +372,7 @@ namespace FreeDrop
                     t.Start();
                 }
                 else if (res.Any(r => r.Contains("order"))) ordered = true;
-                if (auto && !sawThanks && DateTime.UtcNow - stepStartUtc > TimeSpan.FromMinutes(3)) { autoTimer.Stop(); notice = L.S("auto_stuck"); }
+                if (auto && !sawThanks && DateTime.UtcNow - stepStartUtc > TimeSpan.FromMinutes(3)) { autoTimer.Stop(); notice = App.Current != null && App.Current.Upd != null ? L.S("stuck_upd", App.Current.Upd.Version) : L.S("auto_stuck") + " " + L.S("report_bug"); }
                 head.Invalidate();
             }
             catch (Exception e) { Log.Write("auto: " + e.GetType().Name); }
