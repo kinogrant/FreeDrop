@@ -19,8 +19,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("FreeDrop")]
 [assembly: AssemblyDescription("Free Epic Games Store giveaways on all your accounts")]
 [assembly: AssemblyCompany("kinogrant")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace FreeDrop
@@ -443,7 +443,7 @@ namespace FreeDrop
             try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
         }
 
-        public const string Version = "1.0.1";
+        public const string Version = "1.0.2";
 
         [STAThread]
         static void Main(string[] args)
@@ -456,7 +456,14 @@ namespace FreeDrop
             string link = a.FirstOrDefault(x => x.StartsWith("freedrop:", StringComparison.OrdinalIgnoreCase));
 
             if (low.Contains("--selftest")) { Environment.Exit(Tests.Run(a.SkipWhile(x => x.ToLowerInvariant() != "--selftest").Skip(1).FirstOrDefault())); return; }
-            if (low.Contains("--uninstall")) { Setup.Uninstall(); return; }
+            if (low.Contains("--uninstall")) { Setup.Uninstall(low.Contains("--silent")); return; }
+            // winget / scripted install: default settings, no wizard, no window; the app starts with Windows next time
+            if (low.Contains("--install") && low.Contains("--silent"))
+            {
+                try { var ds = Settings.Load(); Setup.Install(ds); Environment.Exit(0); }
+                catch (Exception e) { Log.Write("silent install failed: " + e.Message); Environment.Exit(1); }
+                return;
+            }
             if (low.Contains("--update"))
             {
                 Settings us = Settings.Load();

@@ -61,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 dist\FreeDrop.exe --selftest tests\fixtures\free-games-2026-12-20.json
 ```
 
-`lib\` — Microsoft WebView2 SDK 1.0.4370.26 (NuGet, Microsoft-signed, checked by build.ps1). `--portable` runs without installing.
+`lib\` — Microsoft WebView2 SDK 1.0.4370.26 (NuGet, Microsoft-signed, checked by build.ps1). `--portable` runs without installing; `--install --silent` / `--uninstall --silent` for scripts and package managers.
 
 ## Ліцензія
 

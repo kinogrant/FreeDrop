@@ -32,6 +32,8 @@ namespace FreeDrop
                 k.SetValue("DisplayIcon", Exe);
                 k.SetValue("InstallLocation", Dir);
                 k.SetValue("UninstallString", "\"" + Exe + "\" --uninstall");
+                k.SetValue("QuietUninstallString", "\"" + Exe + "\" --uninstall --silent");
+                k.SetValue("URLInfoAbout", "https://github.com/kinogrant/FreeDrop");
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
                 k.SetValue("EstimatedSize", (int)(new FileInfo(Exe).Length / 1024), RegistryValueKind.DWord);
@@ -51,17 +53,18 @@ namespace FreeDrop
             }
         }
 
-        public static void Uninstall()
+        // silent: for package managers (winget) — no questions, no message boxes
+        public static void Uninstall(bool silent = false)
         {
             L.Apply(Settings.Load());
-            if (MessageBox.Show(L.S("uninstall_q"), "FreeDrop", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (!silent && MessageBox.Show(L.S("uninstall_q"), "FreeDrop", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             foreach (var p in Process.GetProcessesByName("FreeDrop"))
                 if (p.Id != Process.GetCurrentProcess().Id) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
             using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) k.DeleteValue("FreeDrop", false);
             Registry.CurrentUser.DeleteSubKeyTree(UninstKey, false);
             Toast.UnregisterProtocol();
             try { File.Delete(StartMenuLnk); } catch { }
-            MessageBox.Show(L.S("uninstalled"), "FreeDrop");
+            if (!silent) MessageBox.Show(L.S("uninstalled"), "FreeDrop");
             // a running exe cannot delete itself; WebView2 may hold its folder a few seconds after the app exits
             Process.Start(new ProcessStartInfo("cmd.exe", "/c timeout /t 4 /nobreak >nul & rmdir /s /q \"" + Settings.Dir + "\" & rmdir /s /q \"" + Dir + "\"")
                 { CreateNoWindow = true, UseShellExecute = false });

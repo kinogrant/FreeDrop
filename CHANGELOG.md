@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — 2026-12-20
+
+- Silent install and uninstall for package managers: `FreeDrop.exe --install --silent`, `--uninstall --silent` (QuietUninstallString in Settings → Apps)
+- Every update check result and error is written to the log (it was silent)
+
 ## 1.0.1 — 2026-12-20
 
 - Update notice: version and update state in the footer, "Update to x" button, a banner on Home and a one-time tray notice when a new version is out
