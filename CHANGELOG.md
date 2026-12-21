@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Look: the window is shorter (1080x560 instead of 1120x720); "received" is shown once per game ("Received 3 of 3") instead of four times (no progress bar, no badge on the card, no pill per account); no number badges on accounts; lists use thin dividers instead of striped rows
+- Quick-action cards are gone: when everything is received the game card offers "Check giveaways now"; "Open log" and "Show side panel" moved to the footer
+- Status block shows Internet and Accounts; WebView2 and Updates appear only when something needs attention
+- First load: the home view shows a placeholder card of the same size while the first check runs (no empty text, no jump when offers arrive)
+- Side panel: bigger collapsed tab with 40 px hit areas, one "Received 3 of 3" line, buttons 40 px, a placeholder card while the first check runs, no icons in the "Soon" list
+- Accounts and Settings use the full window width (the right-hand list is shown on Home and Giveaways only); switches are neutral grey, buttons, switches and segments are 40 px high; "Add account" is the one bright button on the Accounts tab
+- Placeholders pulse every 900 ms, one shared timer
+- Screenshots in `docs/` are from this version (demo account names)
+- The tray icon is shown next to the clock (not under "^") on first start; hiding it later is respected
+- `--preview` opens a second copy for looking at the window; `--skel` keeps the loading state; `--panel` opens the side panel; `--demo` replaces account names when drawing (for screenshots, nothing is saved)
+
 ## 1.0.5 — 2026-12-21
 
 - Giveaways and History: the game title opens its Epic page (↗); older history entries open Epic's store search for the title
