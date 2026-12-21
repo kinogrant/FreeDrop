@@ -122,8 +122,8 @@ namespace FreeDrop
         {
             if (main != null && !main.IsDisposed && main.Visible) main.RefreshAll();
             if (panel != null) panel.Redraw();
-            int p = PendingTotal();
-            if (p != lastPending) { lastPending = p; var old = icon.Icon; icon.Icon = UI.AppIcon(32, p > 0); if (old != null) old.Dispose(); }
+            int p = UI.ForcePend ? 3 : PendingTotal(); // --pending: show the badge in a screenshot
+            if (p != lastPending) { lastPending = p; var old = icon.Icon; icon.Icon = UI.AppIcon(32, p); if (old != null) old.Dispose(); }
             string tip = "FreeDrop" + (p > 0 ? " · " + L.S("toast_not", p) : "");
             icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         }

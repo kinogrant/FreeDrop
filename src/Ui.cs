@@ -144,19 +144,31 @@ namespace FreeDrop
         }
 
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
-        public static Icon AppIcon(int size, bool dot)
+        // Same look for the tray and the window: a rounded green tile filling the whole icon (like the other tools),
+        // a gift on it, and a round badge with the number of games still to claim in the bottom-right corner
+        public static Icon AppIcon(int size, bool dot) { return AppIcon(size, dot ? 1 : 0); }
+        public static Icon AppIcon(int size, int badge)
         {
             using (var b = new Bitmap(size, size))
             {
                 using (var g = Graphics.FromImage(b))
                 {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    Gift(g, new Rectangle(0, 0, size, size), Pri);
-                    if (dot)
+                    g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias;
+                    using (var p = Round(new RectangleF(0, 0, size - 1, size - 1), size * 0.22f)) using (var br = new SolidBrush(Pri)) g.FillPath(br, p);
+                    int gs = size * 22 / 32, go = (size - gs) / 2;
+                    Gift(g, new Rectangle(go, go - size / 32, gs, gs), A0);
+                    if (badge > 0)
                     {
-                        int d = size * 7 / 16;
-                        using (var ring = new SolidBrush(A0)) g.FillEllipse(ring, size - d, 0, d, d);
-                        using (var st = new SolidBrush(Att)) g.FillEllipse(st, size - d + 2, 2, d - 4, d - 4);
+                        int rd = size * 17 / 32, fd = rd - size * 4 / 32, x0 = size - rd, y0 = size - rd;
+                        using (var ring = new SolidBrush(A0)) g.FillEllipse(ring, x0, y0, rd, rd);
+                        using (var st = new SolidBrush(Att)) g.FillEllipse(st, x0 + (rd - fd) / 2, y0 + (rd - fd) / 2, fd, fd);
+                        string t = badge > 9 ? "9+" : badge.ToString();
+                        using (var f = new Font("Segoe UI", badge > 9 ? size * 0.19f : size * 0.25f, FontStyle.Bold, GraphicsUnit.Pixel))
+                        using (var tb = new SolidBrush(A0))
+                        {
+                            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                            g.DrawString(t, f, tb, new RectangleF(x0, y0, rd, rd + 1), sf);
+                        }
                     }
                 }
                 IntPtr h = b.GetHicon();

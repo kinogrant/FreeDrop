@@ -8,6 +8,7 @@
 - First load: the home view shows a placeholder card of the same size while the first check runs (no empty text, no jump when offers arrive)
 - Side panel, collapsed: a 40 x 80 px tab flush with the screen edge and centred on it, two 40 x 40 zones: "open" (bright, with the number of games still to claim, or a grey check when all are received) and "hide until new"; tooltips on both. Open: content height (580 px) centred on the edge, one "Received 3 of 3" line, buttons 40 px, a placeholder card while the first check runs, no icons in the "Soon" list
 - Accounts and Settings use the full window width (the right-hand list is shown on Home and Giveaways only); switches are neutral grey, buttons, switches and segments are 40 px high; "Add account" is the one bright button on the Accounts tab
+- Icon: a green rounded tile filling the whole icon (same size as the other tools), the number of games still to claim in an orange circle in the corner ("9+" above nine)
 - Placeholders pulse every 900 ms, one shared timer
 - The README screenshot is shown in the language of the README: `docs/en|ru|uk/main.png` (before, all three READMEs showed the Russian window); `--lang=en|ru|uk` previews another language
 - The tray icon is shown next to the clock (not under "^") on first start; hiding it later is respected
