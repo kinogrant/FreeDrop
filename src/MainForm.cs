@@ -32,9 +32,7 @@ namespace FreeDrop
             UI.Dark(this);
             Controls.Add(view); Controls.Add(settings); Controls.Add(side); Controls.Add(foot); Controls.Add(top);
             top.Draw = DrawTop; view.Draw = DrawView; side.Draw = DrawSide; foot.Draw = DrawFoot;
-            var pulse = new Timer { Interval = 450 }; // skeleton pulse, only while there is something to wait for
-            pulse.Tick += (o, e) => { if (Visible && WaitsForData) { UI.SkelPhase = !UI.SkelPhase; view.Invalidate(); } };
-            pulse.Start();
+            UI.OnPulse(() => { if (Visible && WaitsForData) view.Invalidate(); }); // skeleton pulse, only while there is something to wait for
             var tick = new Timer { Interval = 30000 }; // countdowns
             tick.Tick += (o, e) => { if (Visible) RefreshAll(); };
             tick.Start();
@@ -44,12 +42,22 @@ namespace FreeDrop
         // first load: no offers yet and a check is running (or none has ever finished)
         bool WaitsForData { get { return tab == 0 && (UI.ForceSkel || Active.Count == 0) && (app.Checking || app.LastOkLocal == DateTime.MinValue); } }
 
+        // --demo (screenshots for the README): account names are replaced when drawn, nothing is changed or saved
+        static readonly string[] DemoNames = { "Основной", "Второй", "Третий", "Четвёртый" };
+        string Dn(string s)
+        {
+            if (!UI.ForceDemo || s == null) return s;
+            for (int i = 0; i < app.St.accounts.Count; i++) { string n = app.St.accounts[i].name; if (!string.IsNullOrEmpty(n)) s = s.Replace(n, DemoNames[Math.Min(i, DemoNames.Length - 1)]); }
+            return s;
+        }
+
         public void RefreshAll() { top.Invalidate(); view.Invalidate(); side.Invalidate(); foot.Invalidate(); }
 
         public void ShowTab(int t, string offerId = null)
         {
             tab = t; if (offerId != null) sel = offerId;
             view.Visible = tab != 3; settings.Visible = tab == 3;
+            side.Visible = tab <= 1; // accounts and settings show their own lists: a second copy on the right only repeats them
             if (tab == 3) BuildSettings();
             RefreshAll();
         }
@@ -131,16 +139,16 @@ namespace FreeDrop
             using (var p = new Pen(UI.Ln)) g.DrawLine(p, 0, 0, 0, side.Height);
             int x = 16, w = side.Width - 32, y = 16;
             var o = Selected;
-            UI.Text(g, L.S("my_accounts", app.St.accounts.Count), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w - 100, 26));
+            UI.Text(g, L.S("my_accounts", app.St.accounts.Count), UI.F(10.5f, true), UI.T, new Rectangle(x, y, w - 100, 40));
             int aw = UI.W(L.S("add"), UI.F(9, true)) + 22;
-            side.Button(g, new Rectangle(x + w - aw, y, aw, 28), L.S("add"), false, app.AddAccount);
-            y += 38;
+            side.Button(g, new Rectangle(x + w - aw, y, aw, 40), L.S("add"), false, app.AddAccount);
+            y += 48;
             int i = 0;
             foreach (var a in app.St.accounts)
             {
                 var r = new Rectangle(x, y, w, 40);
                 UI.Fill(g, r, side.Hover(r) ? UI.A3 : UI.A2, 6);
-                UI.Text(g, a.name, UI.F(9.5f), a.on ? UI.T : UI.T2, new Rectangle(x + 12, y, w - 140, 40));
+                UI.Text(g, Dn(a.name), UI.F(9.5f), a.on ? UI.T : UI.T2, new Rectangle(x + 12, y, w - 140, 40));
                 string k, kind;
                 StatusOf(o, a, out k, out kind);
                 UI.Text(g, L.S(k), UI.F(9), kind == "att" ? UI.Att : UI.T2, new Rectangle(r.Right - 118, y, 106, 40), right: true); // plain text: one result line in the card, no badge per account
@@ -267,7 +275,7 @@ namespace FreeDrop
                     if (y > view.Height - 40) break;
                     var r = new Rectangle(x, y, w, 32);
                     if (i++ > 0) using (var dl = new Pen(UI.Ln)) g.DrawLine(dl, x, y, x + w, y);
-                    UI.Text(g, e.Value, UI.F(9), UI.T, new Rectangle(x + 4, y, w * 2 / 3, 32));
+                    UI.Text(g, Dn(e.Value), UI.F(9), UI.T, new Rectangle(x + 4, y, w * 2 / 3, 32));
                     UI.Text(g, L.Ago(e.Key), UI.F(8.5f), UI.T2, new Rectangle(x + w * 2 / 3, y, w / 3 - 12, 32), right: true);
                     y += 34;
                 }
@@ -299,14 +307,14 @@ namespace FreeDrop
             if (o.PriceAboveZero)
                 UI.Text(g, L.S("price_warn", o.Title), UI.F(8.5f), UI.Att, new Rectangle(cx, y + 12, cw, 64), wrap: true);
             else if (n == 0)
-                view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("add_account"), true, app.AddAccount);
+                view.Button(g, new Rectangle(cx, y + 12, cw, 40), L.S("add_account"), true, app.AddAccount);
             else if (pend > 0)
             {
-                view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("start_claim", pend), true, () => app.StartClaim(o));
+                view.Button(g, new Rectangle(cx, y + 12, cw, 40), L.S("start_claim", pend), true, () => app.StartClaim(o));
                 UI.Text(g, L.S("confirm_each"), UI.F(8), UI.T2, new Rectangle(cx, y + 54, cw, 18), center: true);
             }
-            else view.Button(g, new Rectangle(cx, y + 16, cw, 36), L.S("q_check"), false, app.CheckNow); // everything is received: the one useful action is to look again
-            view.Button(g, new Rectangle(cx, y + 84, cw, 32), L.S("open_site"), false, () => Process.Start(o.PageUrl));
+            else view.Button(g, new Rectangle(cx, y + 12, cw, 40), L.S("q_check"), true, app.CheckNow); // everything is received: the one useful action is to look again
+            view.Button(g, new Rectangle(cx, y + 84, cw, 40), L.S("open_site"), false, () => Process.Start(o.PageUrl));
             return r.Bottom;
         }
 
@@ -374,24 +382,24 @@ namespace FreeDrop
             int x = 20, w = view.Width - 40, y = 16;
             UI.Text(g, L.S("tab_accounts"), UI.F(14, true), UI.T, new Rectangle(x, y, 300, 30));
             int aw = UI.W(L.S("add_account"), UI.F(9, true)) + 28;
-            view.Button(g, new Rectangle(x + w - aw, y, aw, 32), L.S("add_account"), false, app.AddAccount);
-            y += 48;
+            view.Button(g, new Rectangle(x + w - aw, y, aw, 40), L.S("add_account"), true, app.AddAccount);
+            y += 52;
             int i = 0;
             foreach (var a in app.St.accounts.ToList())
             {
-                var r = new Rectangle(x, y, w, 52);
+                var r = new Rectangle(x, y, w, 56);
                 UI.Fill(g, r, UI.A1, 8); UI.Stroke(g, r, UI.Ln, 8);
-                UI.Text(g, a.name, UI.F(10, true), a.on ? UI.T : UI.T2, new Rectangle(x + 14, y + 6, 300, 22));
-                UI.Text(g, a.signedIn ? L.S("signed") : L.S("need_signin"), UI.F(8.5f), a.signedIn ? UI.T2 : UI.Att, new Rectangle(x + 14, y + 26, 300, 20));
+                UI.Text(g, Dn(a.name), UI.F(10, true), a.on ? UI.T : UI.T2, new Rectangle(x + 14, y + 8, 300, 22));
+                UI.Text(g, a.signedIn ? L.S("signed") : L.S("need_signin"), UI.F(8.5f), a.signedIn ? UI.T2 : UI.Att, new Rectangle(x + 14, y + 28, 300, 20));
                 var acc = a;
                 int bx = r.Right - 12;
-                var more = new Rectangle(bx - 34, y + 11, 34, 30); bx -= 42;
+                var more = new Rectangle(bx - 40, y + 8, 40, 40); bx -= 48;
                 view.Button(g, more, "⋯", false, () => AccountMenu(acc, view, new Point(more.Left, more.Bottom)));
                 string sb = a.signedIn ? L.S("signin_again") : L.S("signin");
                 int sbw = UI.W(sb, UI.F(9, true)) + 26;
-                view.Button(g, new Rectangle(bx - sbw, y + 11, sbw, 30), sb, false, () => app.SignIn(acc)); bx -= sbw + 18;
+                view.Button(g, new Rectangle(bx - sbw, y + 8, sbw, 40), sb, false, () => app.SignIn(acc)); bx -= sbw + 18;
                 // takes part: switch drawn in place
-                var sw = new Rectangle(bx - 42, y + 15, 42, 22);
+                var sw = new Rectangle(bx - 42, y + 17, 42, 22);
                 using (var p = UI.Round(sw, 11))
                 {
                     if (a.on) using (var b = new SolidBrush(UI.Sw)) g.FillPath(b, p); else using (var pen = new Pen(UI.T2, 1.3f)) g.DrawPath(pen, p);
@@ -399,8 +407,8 @@ namespace FreeDrop
                 using (var k = new SolidBrush(a.on ? UI.T : UI.T2)) g.FillEllipse(k, a.on ? sw.Right - 18 : sw.X + 4, sw.Y + 4, 14, 14);
                 view.Hot(sw, () => { acc.on = !acc.on; app.Save(); RefreshAll(); });
                 string tp = L.S("participates");
-                UI.Text(g, tp, UI.F(8.5f), UI.T2, new Rectangle(sw.X - UI.W(tp, UI.F(8.5f)) - 12, y, UI.W(tp, UI.F(8.5f)) + 4, 52));
-                y += 60;
+                UI.Text(g, tp, UI.F(8.5f), UI.T2, new Rectangle(sw.X - UI.W(tp, UI.F(8.5f)) - 12, y, UI.W(tp, UI.F(8.5f)) + 4, 56));
+                y += 64;
                 if (y > view.Height - 120) break;
             }
             if (app.St.accounts.Count == 0) { UI.Text(g, L.S("w_acc_hint"), UI.F(10), UI.T2, new Rectangle(x, y, w, 30)); y += 40; }
@@ -525,7 +533,7 @@ namespace FreeDrop
         {
             card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - 100, 40), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T, Font = UI.F(9.5f), BackColor = UI.A1 });
             var t = new Toggle { Checked = val, BackColor = UI.A1 };
-            t.Location = new Point(card.Width - 16 - t.Width, y + 9);
+            t.Location = new Point(card.Width - 16 - t.Width, y);
             card.Controls.Add(t);
             y += 46; return t;
         }
@@ -534,7 +542,7 @@ namespace FreeDrop
         {
             var s = new Segmented(items, Math.Max(0, sel)) { BackColor = UI.A1 };
             card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - s.Width - 48, 40), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T, Font = UI.F(9.5f), BackColor = UI.A1 });
-            s.Location = new Point(card.Width - 16 - s.Width, y + 5);
+            s.Location = new Point(card.Width - 16 - s.Width, y);
             card.Controls.Add(s);
             y += 46; return s;
         }
@@ -542,8 +550,8 @@ namespace FreeDrop
         static void Btn(Panel card, ref int y, string text, string btn, Action a)
         {
             card.Controls.Add(new Label { Text = text, Location = new Point(16, y), Size = new Size(card.Width - 180, 40), TextAlign = ContentAlignment.MiddleLeft, ForeColor = UI.T, Font = UI.F(9.5f), BackColor = UI.A1 });
-            var c = new Canvas { BackColor = UI.A1, Size = new Size(UI.W(btn, UI.F(9, true)) + 30, 32) };
-            c.Location = new Point(card.Width - 16 - c.Width, y + 4);
+            var c = new Canvas { BackColor = UI.A1, Size = new Size(UI.W(btn, UI.F(9, true)) + 30, 40) };
+            c.Location = new Point(card.Width - 16 - c.Width, y);
             c.Draw = g => c.Button(g, new Rectangle(0, 0, c.Width, c.Height), btn, false, a);
             card.Controls.Add(c);
             y += 46;

@@ -13,7 +13,7 @@ namespace FreeDrop
         readonly App app;
         readonly Canvas cv = new Canvas { Dock = DockStyle.Fill, BackColor = UI.A1 };
         bool open;
-        const int PanelW = 284, TabW = 34, TabH = 100;
+        const int PanelW = 284, TabW = 40, TabH = 132;
 
         protected override CreateParams CreateParams
         {
@@ -30,6 +30,7 @@ namespace FreeDrop
             Controls.Add(cv);
             cv.Draw = Draw;
             Deactivate += (o, e) => { if (open) SetOpen(false); };
+            UI.OnPulse(() => { if (open && Visible && Waits) cv.Invalidate(); });
             Place();
         }
 
@@ -48,6 +49,9 @@ namespace FreeDrop
         }
 
         public void Redraw() { cv.Invalidate(); }
+
+        // nothing to show yet because the first check has not finished
+        bool Waits { get { return UI.ForceSkel || (app.Offers.Count == 0 && (app.Checking || app.LastOkLocal == DateTime.MinValue)); } }
 
         // Windows' own answer (D3D full screen, presentation) or a borderless window covering the whole monitor
         [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
@@ -79,13 +83,12 @@ namespace FreeDrop
             int pend = app.PendingTotal();
             if (!open)
             {
-                var r = new Rectangle(0, 0, TabW, TabH);
-                UI.Gift(g, new Rectangle(7, 12, 20, 20), UI.Pri);
-                if (pend > 0) { using (var b = new SolidBrush(UI.Att)) g.FillEllipse(b, 13, 42, 8, 8); UI.Text(g, pend.ToString(), UI.F(9, true), UI.T, new Rectangle(0, 52, TabW, 20), center: true); }
-                UI.Text(g, right ? "‹" : "›", UI.F(11), UI.T2, new Rectangle(0, 64, TabW, 18), center: true);
-                cv.Hot(new Rectangle(0, 0, TabW, 82), () => SetOpen(true));
-                var x0 = new Rectangle(0, 80, TabW, 16);
-                UI.Text(g, "×", UI.F(9), cv.Hover(x0) ? UI.T : UI.T2, x0, center: true);
+                UI.Gift(g, new Rectangle(10, 14, 20, 20), UI.Pri);
+                if (pend > 0) { using (var b = new SolidBrush(UI.Att)) g.FillEllipse(b, 16, 46, 8, 8); UI.Text(g, pend.ToString(), UI.F(9, true), UI.T, new Rectangle(0, 56, TabW, 20), center: true); }
+                UI.Text(g, right ? "‹" : "›", UI.F(11), UI.T2, new Rectangle(0, 78, TabW, 18), center: true);
+                cv.Hot(new Rectangle(0, 0, TabW, TabH - 40), () => SetOpen(true));
+                var x0 = new Rectangle(0, TabH - 40, TabW, 40); // 40 px hit area for "hide until new"
+                UI.Text(g, "×", UI.F(10), cv.Hover(x0) ? UI.T : UI.T2, x0, center: true);
                 cv.Hot(x0, app.HidePanelUntilNew);
                 return;
             }
@@ -97,8 +100,18 @@ namespace FreeDrop
             y += 30;
             var now = DateTime.UtcNow;
             var act = app.Offers.Where(o => o.ActiveAt(now) && (app.S.ShowDlc || !o.Dlc)).ToList();
-            var o0 = act.OrderByDescending(o => app.St.Pending(o.Id).Count).FirstOrDefault();
-            if (o0 == null)
+            var o0 = UI.ForceSkel ? null : act.OrderByDescending(o => app.St.Pending(o.Id).Count).FirstOrDefault(); // --skel: loading state for a screenshot
+            if (o0 == null && Waits)
+            {
+                UI.Skel(g, new Rectangle(x, y, w, w * 9 / 16), 6);
+                y += w * 9 / 16 + 10;
+                UI.Skel(g, new Rectangle(x, y + 2, 190, 20)); y += 24;
+                UI.Skel(g, new Rectangle(x, y + 2, 140, 14)); y += 26;
+                UI.Skel(g, new Rectangle(x, y + 2, 120, 12)); y += 28;
+                UI.Skel(g, new Rectangle(x, y, w, 40), 6);
+                y += 48;
+            }
+            else if (o0 == null)
             {
                 UI.Text(g, app.LastOkLocal == DateTime.MinValue ? L.S("no_data") : L.S("no_offers", app.LastOkLocal.ToString("HH:mm")), UI.F(9.5f), UI.T2, new Rectangle(x, y, w, 60), wrap: true);
                 y += 70;
@@ -111,17 +124,11 @@ namespace FreeDrop
                 string kind = L.S(o0.Mystery ? "kind_mystery" : o0.Dlc ? "kind_dlc" : "kind_game");
                 UI.Text(g, kind + " · " + L.S("toast_left", L.Span(o0.EndUtc - now)), UI.F(9), UI.T2, new Rectangle(x, y, w, 20)); y += 26;
                 int n = app.St.Active.Count(), got = app.St.ReceivedCount(o0.Id);
-                if (n > 0)
-                {
-                    UI.Text(g, L.S("got_n", got, n), UI.F(8.5f), UI.T2, new Rectangle(x, y, 120, 18));
-                    var bar = new Rectangle(x + 124, y + 6, w - 124, 6);
-                    UI.Fill(g, bar, Color.FromArgb(22, 255, 255, 255), 3); UI.Fill(g, new Rectangle(bar.X, bar.Y, bar.Width * got / n, 6), UI.Ok, 3);
-                    y += 28;
-                }
+                if (n > 0) { UI.Text(g, L.S("got_n", got, n), UI.F(9), UI.T2, new Rectangle(x, y, w, 18)); y += 26; }
                 int p = app.St.Pending(o0.Id).Count;
-                if (n == 0) cv.Button(g, new Rectangle(x, y, w, 36), L.S("add_account"), true, () => { SetOpen(false); app.AddAccount(); });
-                else if (p > 0 && !o0.PriceAboveZero) cv.Button(g, new Rectangle(x, y, w, 36), L.S("start_claim1"), true, () => { SetOpen(false); app.StartClaim(o0); });
-                else UI.Pill(g, L.S("all_got"), "ok", x, y + 7);
+                if (n == 0) cv.Button(g, new Rectangle(x, y, w, 40), L.S("add_account"), true, () => { SetOpen(false); app.AddAccount(); });
+                else if (p > 0 && !o0.PriceAboveZero) cv.Button(g, new Rectangle(x, y, w, 40), L.S("start_claim1"), true, () => { SetOpen(false); app.StartClaim(o0); });
+                else cv.Button(g, new Rectangle(x, y, w, 40), L.S("q_check"), false, app.CheckNow);
                 y += 48;
             }
             var up = app.Offers.Where(o => o.StartUtc > now).Take(3).ToList();
@@ -132,18 +139,17 @@ namespace FreeDrop
                 UI.Text(g, L.S("soon"), UI.F(9), UI.T2, new Rectangle(x, y, w, 20)); y += 24;
                 foreach (var o in up)
                 {
-                    UI.Gift(g, new Rectangle(x + 2, y + 7, 16, 16), UI.T2);
-                    UI.Text(g, o.Mystery && o.Slug == null ? L.S("kind_mystery") : o.Title, UI.F(9), UI.T, new Rectangle(x + 26, y, w - 120, 30));
-                    UI.Text(g, L.S("in_x", L.Span(o.StartUtc - now)), UI.F(8.5f), UI.T2, new Rectangle(x + w - 96, y, 96, 30), right: true);
+                    UI.Text(g, o.Mystery && o.Slug == null ? L.S("kind_mystery") : o.Title, UI.F(9), UI.T, new Rectangle(x + 2, y, w - 134, 30));
+                    UI.Text(g, L.S("in_x", L.Span(o.StartUtc - now)), UI.F(8.5f), UI.T2, new Rectangle(x + w - 130, y, 130, 30), right: true);
                     y += 32;
                 }
             }
-            var hn = new Rectangle(x, Height - 114, w, 32);
+            var hn = new Rectangle(x, Height - 138, w, 40);
             cv.Button(g, hn, L.S("hide_new"), false, () => { SetOpen(false); app.HidePanelUntilNew(); });
-            var openMain = new Rectangle(x, Height - 74, w, 32);
+            var openMain = new Rectangle(x, Height - 90, w, 40);
             cv.Button(g, openMain, L.S("m_open") + " FreeDrop", false, () => { SetOpen(false); app.ShowMain(0); });
             if (app.LastCheckLocal != DateTime.MinValue)
-                UI.Text(g, L.S("checked_at", app.LastCheckLocal.ToString("HH:mm"), app.NextCheckLocal.ToString("HH:mm")), UI.F(8), UI.T2, new Rectangle(x, Height - 34, w, 20));
+                UI.Text(g, L.S("checked_at", app.LastCheckLocal.ToString("HH:mm"), app.NextCheckLocal.ToString("HH:mm")), UI.F(8), UI.T2, new Rectangle(x, Height - 40, w, 20));
         }
     }
 }

@@ -65,10 +65,33 @@ namespace FreeDrop
             timer.Start();
             PipeServer.Start(a => ui.BeginInvoke((Action)(() => HandleArg(a))));
             if (show) ShowMain(0);
+            if (UI.ForcePanel) ShowSidePanel(); // --panel: open the side panel for a look
             if (arg != null) HandleArg(arg);
             var first = new System.Windows.Forms.Timer { Interval = 4000 };
-            first.Tick += (o, e) => { first.Stop(); Tick(); };
+            first.Tick += (o, e) => { first.Stop(); PromoteTrayIcon(); Tick(); };
             first.Start();
+        }
+
+        // Windows 11 puts a new tray icon under "^". Show ours next to the clock once; the user can hide it again
+        // (we only set the flag while it has never been set, so a manual choice is kept).
+        void PromoteTrayIcon()
+        {
+            try
+            {
+                using (var root = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Control Panel\NotifyIconSettings"))
+                {
+                    if (root == null) return;
+                    foreach (string n in root.GetSubKeyNames())
+                        using (var k = root.OpenSubKey(n, true))
+                        {
+                            string p = k == null ? null : k.GetValue("ExecutablePath") as string;
+                            if (p != null && string.Equals(Path.GetFullPath(p), Path.GetFullPath(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase)
+                                && k.GetValue("IsPromoted") == null)
+                                k.SetValue("IsPromoted", 1, Microsoft.Win32.RegistryValueKind.DWord);
+                        }
+                }
+            }
+            catch { }
         }
 
         void BuildMenu()
@@ -481,7 +504,7 @@ namespace FreeDrop
             Settings s = Settings.Load();
             L.Apply(s);
             Toast.InitProcess();
-            UI.ForceSkel = low.Contains("--skel");
+            UI.ForceSkel = low.Contains("--skel"); UI.ForcePanel = low.Contains("--panel"); UI.ForceDemo = low.Contains("--demo");
             if (low.Contains("--test-toast")) { TestToast(a); return; }
 
             if (!Setup.IsInstalled && !low.Contains("--portable") && link == null)

@@ -14,7 +14,7 @@ namespace FreeDrop
     {
         public static readonly Color A0 = C(0x1C1E21), A1 = C(0x24272B), A2 = C(0x2B2E33), A3 = C(0x34373D), Ln = C(0x393D43),
             T = C(0xF0F1F3), T2 = C(0xA5AAB3), Pri = C(0x2FC477), PriHover = C(0x45D08A), PriText = C(0x062814),
-            Ok = C(0xA5CBB6), Att = C(0xD9B572), Err = C(0xE18B8B), Sw = C(0x4F8A69), Av = C(0x3A3E44);
+            Ok = C(0xA5CBB6), Att = C(0xD9B572), Err = C(0xE18B8B), Sw = C(0x7A8494), Av = C(0x3A3E44);
 
         static Color C(int rgb) { return Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255); }
 
@@ -54,7 +54,18 @@ namespace FreeDrop
 
         // Placeholder bar for data that is still being fetched; MainForm flips the phase every 450 ms
         public static bool SkelPhase;
-        public static bool ForceSkel;
+        public static bool ForceSkel, ForcePanel, ForceDemo;
+        // One 900 ms pulse for every window that shows placeholders; each hook redraws only if it has something to wait for
+        static readonly List<Action> pulseHooks = new List<Action>();
+        static Timer pulseTimer;
+        public static void OnPulse(Action hook)
+        {
+            pulseHooks.Add(hook);
+            if (pulseTimer != null) return;
+            pulseTimer = new Timer { Interval = 900 };
+            pulseTimer.Tick += (o, e) => { SkelPhase = !SkelPhase; foreach (var h in pulseHooks) h(); };
+            pulseTimer.Start();
+        }
         public static void Skel(Graphics g, Rectangle r, int rad = 4) { Fill(g, r, SkelPhase ? C(0x3A3E45) : C(0x30343A), Math.Min(rad, r.Height / 2)); }
 
         public static void Stroke(Graphics g, Rectangle r, Color c, int rad = 8)
@@ -246,7 +257,7 @@ namespace FreeDrop
         public Toggle()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
-            Size = new Size(42, 22); Cursor = Cursors.Hand; BackColor = Color.Transparent; TabStop = true;
+            Size = new Size(42, 40); Cursor = Cursors.Hand; BackColor = Color.Transparent; TabStop = true;
         }
 
         protected override void OnClick(EventArgs e) { Checked = !Checked; base.OnClick(e); }
@@ -257,15 +268,16 @@ namespace FreeDrop
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
-            var r = new Rectangle(1, 1, Width - 3, Height - 3);
+            int ty = (Height - 22) / 2;   // the control is 40 px high for the click, the switch itself is 22
+            var r = new Rectangle(1, ty + 1, Width - 3, 19);
             using (var path = UI.Round(r, r.Height / 2f))
             {
                 if (on) using (var b = new SolidBrush(UI.Sw)) g.FillPath(b, path);
                 else using (var p = new Pen(UI.T2, 1.3f)) g.DrawPath(p, path);
                 if (Focused) using (var p = new Pen(UI.T, 1f) { DashStyle = DashStyle.Dot }) g.DrawPath(p, path);
             }
-            int d = Height - 10, x = on ? Width - d - 6 : 5;
-            using (var k = new SolidBrush(on ? UI.T : UI.T2)) g.FillEllipse(k, x, 4, d, d);
+            int d = 12, x = on ? Width - d - 6 : 5;
+            using (var k = new SolidBrush(on ? UI.T : UI.T2)) g.FillEllipse(k, x, ty + 5, d, d);
         }
     }
 
@@ -281,7 +293,7 @@ namespace FreeDrop
         {
             this.items = items; sel = Math.Max(0, selected);
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
-            BackColor = Color.Transparent; Cursor = Cursors.Hand; Height = 30; Font = UI.F(9);
+            BackColor = Color.Transparent; Cursor = Cursors.Hand; Height = 40; Font = UI.F(9);
             Width = items.Sum(i => UI.W(i, Font) + 24) + 6;
         }
 
