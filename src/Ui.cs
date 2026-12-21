@@ -54,7 +54,7 @@ namespace FreeDrop
 
         // Placeholder bar for data that is still being fetched; MainForm flips the phase every 450 ms
         public static bool SkelPhase;
-        public static bool ForceSkel, ForcePanel, ForceDemo;
+        public static bool ForceSkel, ForcePanel, ForceDemo, ForceTab, ForcePend;
         // One 900 ms pulse for every window that shows placeholders; each hook redraws only if it has something to wait for
         static readonly List<Action> pulseHooks = new List<Action>();
         static Timer pulseTimer;

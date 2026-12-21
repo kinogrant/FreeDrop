@@ -65,7 +65,7 @@ namespace FreeDrop
             timer.Start();
             PipeServer.Start(a => ui.BeginInvoke((Action)(() => HandleArg(a))));
             if (show) ShowMain(0);
-            if (UI.ForcePanel) ShowSidePanel(); // --panel: open the side panel for a look
+            if (UI.ForcePanel) { ShowSidePanel(); if (UI.ForceTab) panel.SetOpen(false, false); } // --panel: open the side panel for a look; --tab: the collapsed tab
             if (arg != null) HandleArg(arg);
             var first = new System.Windows.Forms.Timer { Interval = 4000 };
             first.Tick += (o, e) => { first.Stop(); PromoteTrayIcon(); Tick(); };
@@ -504,7 +504,7 @@ namespace FreeDrop
             Settings s = Settings.Load();
             L.Apply(s);
             Toast.InitProcess();
-            UI.ForceSkel = low.Contains("--skel"); UI.ForcePanel = low.Contains("--panel"); UI.ForceDemo = low.Contains("--demo");
+            UI.ForceSkel = low.Contains("--skel"); UI.ForcePanel = low.Contains("--panel"); UI.ForceDemo = low.Contains("--demo"); UI.ForceTab = low.Contains("--tab"); UI.ForcePend = low.Contains("--pending");
             if (low.Contains("--test-toast")) { TestToast(a); return; }
 
             if (!Setup.IsInstalled && !low.Contains("--portable") && link == null)
