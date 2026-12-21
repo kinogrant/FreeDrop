@@ -41,7 +41,7 @@ namespace FreeDrop { static class UpdateKey { public const string PublicXml = "$
 
 New-Item -ItemType Directory -Force "$root\dist" | Out-Null
 $wm = "$env:SystemRoot\System32\WinMetadata"
-$refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll',
+$refs = @('System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll', 'System.Management.dll',
           'System.Runtime.WindowsRuntime.dll', 'System.Runtime.dll', 'System.Runtime.InteropServices.WindowsRuntime.dll') | ForEach-Object { "/reference:$fw\$_" }
 $refs += "/reference:$wm\Windows.Foundation.winmd", "/reference:$wm\Windows.Data.winmd", "/reference:$wm\Windows.UI.winmd"
 $refs += "/reference:$root\lib\Microsoft.Web.WebView2.Core.dll", "/reference:$root\lib\Microsoft.Web.WebView2.WinForms.dll"

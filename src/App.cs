@@ -19,8 +19,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("FreeDrop")]
 [assembly: AssemblyDescription("Free Epic Games Store giveaways on all your accounts")]
 [assembly: AssemblyCompany("kinogrant")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.0.3.0")]
+[assembly: AssemblyFileVersion("1.0.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace FreeDrop
@@ -443,7 +443,7 @@ namespace FreeDrop
             try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
         }
 
-        public const string Version = "1.0.2";
+        public const string Version = "1.0.3";
 
         [STAThread]
         static void Main(string[] args)
@@ -456,6 +456,7 @@ namespace FreeDrop
             string link = a.FirstOrDefault(x => x.StartsWith("freedrop:", StringComparison.OrdinalIgnoreCase));
 
             if (low.Contains("--selftest")) { Environment.Exit(Tests.Run(a.SkipWhile(x => x.ToLowerInvariant() != "--selftest").Skip(1).FirstOrDefault())); return; }
+            if (!low.Contains("--test-toast") && RelaunchOutsidePackage()) return;
             if (low.Contains("--uninstall")) { Setup.Uninstall(low.Contains("--silent")); return; }
             // winget / scripted install: default settings, no wizard, no window; the app starts with Windows next time
             if (low.Contains("--install") && low.Contains("--silent"))
@@ -491,9 +492,38 @@ namespace FreeDrop
             {
                 if (!fresh) { PipeServer.Send(link ?? "--show"); return; }
                 try { foreach (var old in Directory.GetFiles(Path.Combine(Settings.Dir, "update"))) File.Delete(old); } catch { }
+                if (Setup.IsInstalled) { try { Setup.Register(s); } catch (Exception e) { Log.Write("register: " + e.Message); } }
                 try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
                 Application.Run(new App(s, low.Contains("--show"), link));
             }
+        }
+
+        // Started from a packaged (MSIX) app, e.g. its terminal: Windows may give the whole process tree a private copy
+        // of AppData (and HKCU), even without package identity. Settings, accounts and autostart written there are
+        // invisible to FreeDrop started from Windows. Start again via WMI: that process is created outside the package.
+        static bool RelaunchOutsidePackage()
+        {
+            try
+            {
+                string apps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "WindowsApps") + "\\";
+                var procs = new Dictionary<uint, KeyValuePair<uint, string>>();
+                using (var q = new System.Management.ManagementObjectSearcher("SELECT ProcessId, ParentProcessId, ExecutablePath FROM Win32_Process"))
+                    foreach (System.Management.ManagementObject o in q.Get())
+                        using (o) procs[(uint)o["ProcessId"]] = new KeyValuePair<uint, string>((uint)o["ParentProcessId"], o["ExecutablePath"] as string ?? "");
+                bool packaged = false;
+                uint pid = (uint)Process.GetCurrentProcess().Id;
+                // shortcut: a reused parent id can give a false positive; the only cost is one extra start via WMI
+                for (int i = 0; i < 10 && procs.ContainsKey(pid) && !packaged; i++)
+                {
+                    pid = procs[pid].Key;
+                    KeyValuePair<uint, string> p;
+                    if (procs.TryGetValue(pid, out p)) packaged = p.Value.StartsWith(apps, StringComparison.OrdinalIgnoreCase);
+                }
+                if (!packaged) return false;
+                using (var wmi = new System.Management.ManagementClass("Win32_Process"))
+                    return Convert.ToInt32(wmi.InvokeMethod("Create", new object[] { Environment.CommandLine })) == 0;
+            }
+            catch { return false; }
         }
 
         // --test-toast <fixture.json>: shows the notification for the first offer of a saved Epic answer

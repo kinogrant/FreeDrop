@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3 — 2026-12-21
+
+- Fixed: setup never turned on autostart (the check ran against the setup copy in Downloads, not the installed exe)
+- Autostart, Start menu shortcut and uninstall entry are re-registered on every start of the installed app: FreeDrop starts with Windows in the tray even if the entry was lost
+- Started by a packaged (MSIX) app, FreeDrop starts itself again outside the package: before, its settings, accounts and autostart went into that app's private registry and AppData and were invisible to FreeDrop started from Windows
+
 ## 1.0.2 — 2026-12-20
 
 - Silent install and uninstall for package managers: `FreeDrop.exe --install --silent`, `--uninstall --silent` (QuietUninstallString in Settings → Apps)

@@ -24,6 +24,13 @@ namespace FreeDrop
                 if (p.Id != Process.GetCurrentProcess().Id) { try { p.Kill(); p.WaitForExit(3000); } catch { } }
             Directory.CreateDirectory(Dir);
             if (!IsInstalled) File.Copy(Application.ExecutablePath, Exe, true);
+            Register(s);
+        }
+
+        // Uninstall entry, Start menu shortcut, freedrop: links, autostart. Also run on every start of the installed app:
+        // these may be missing (a cleaner removed them, or the setup ran inside another app's private registry view).
+        public static void Register(Settings s)
+        {
             using (var k = Registry.CurrentUser.CreateSubKey(UninstKey))
             {
                 k.SetValue("DisplayName", "FreeDrop");
@@ -48,7 +55,8 @@ namespace FreeDrop
         {
             using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
             {
-                if (s.Autostart && IsInstalled) k.SetValue("FreeDrop", "\"" + Exe + "\"");
+                // File.Exists, not IsInstalled: the setup runs from Downloads, so IsInstalled is false there
+                if (s.Autostart && File.Exists(Exe)) k.SetValue("FreeDrop", "\"" + Exe + "\"");
                 else if (!s.Autostart) k.DeleteValue("FreeDrop", false);
             }
         }
