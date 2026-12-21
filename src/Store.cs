@@ -78,7 +78,12 @@ namespace FreeDrop
         public bool signedIn;      // last seen: Epic let this profile past the sign-in page
     }
 
-    class HistItem { public string id, title, endUtc; }
+    class HistItem
+    {
+        public string id, title, endUtc, slug;
+        // the game's Epic page; older entries have no slug: Epic's store search by title
+        public string Url { get { return slug != null ? "https://store.epicgames.com/p/" + slug : "https://store.epicgames.com/browse?q=" + Uri.EscapeDataString(title); } }
+    }
 
     // Per offer and account: got = the Epic "thank you" page was seen; manual = the user marked it; skip = skipped
     class State

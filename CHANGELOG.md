@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5 — 2026-12-21
+
+- Giveaways and History: the game title opens its Epic page (↗); older history entries open Epic's store search for the title
+
 ## 1.0.4 — 2026-12-21
 
 - Accounts no longer look signed out a day after sign-in: Epic's sign-in lasts 8 hours, so the claim page now opens through Epic's sign-in page, which renews it with Epic's "remember me" cookie, without a password

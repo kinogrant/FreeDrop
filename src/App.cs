@@ -19,8 +19,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("FreeDrop")]
 [assembly: AssemblyDescription("Free Epic Games Store giveaways on all your accounts")]
 [assembly: AssemblyCompany("kinogrant")]
-[assembly: AssemblyVersion("1.0.4.0")]
-[assembly: AssemblyFileVersion("1.0.4.0")]
+[assembly: AssemblyVersion("1.0.5.0")]
+[assembly: AssemblyFileVersion("1.0.5.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace FreeDrop
@@ -146,7 +146,11 @@ namespace FreeDrop
                     Offers = r.Offers; St.offersJson = r.Json; LastOkLocal = DateTime.Now;
                     var now = DateTime.UtcNow;
                     foreach (var o in Offers.Where(x => x.ActiveAt(now)))
-                        if (!St.history.Any(h => h.id == o.Id)) St.history.Add(new HistItem { id = o.Id, title = o.Title, endUtc = o.EndUtc.ToString("o") });
+                        {
+                        var h = St.history.FirstOrDefault(x => x.id == o.Id);
+                        if (h == null) St.history.Add(new HistItem { id = o.Id, title = o.Title, endUtc = o.EndUtc.ToString("o"), slug = o.Slug });
+                        else if (h.slug == null) h.slug = o.Slug;
+                    }
                     // "Recent activity" shows changes, not every routine check
                     string sig = string.Join(",", Offers.Where(x => x.ActiveAt(now)).Select(x => x.Id));
                     if (sig != lastOffersSig) { if (lastOffersSig != null || Log.Recent(1).Count == 0) Log.Event(L.S("log_check", Offers.Count(x => x.ActiveAt(now)))); lastOffersSig = sig; }
@@ -443,7 +447,7 @@ namespace FreeDrop
             try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
         }
 
-        public const string Version = "1.0.4";
+        public const string Version = "1.0.5";
 
         [STAThread]
         static void Main(string[] args)

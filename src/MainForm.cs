@@ -335,15 +335,15 @@ namespace FreeDrop
             }
             y += 46;
             int n = app.St.Active.Count();
-            var rows = new List<Tuple<string, string, string, string>>(); // title, sub, pill, kind
-            if (offersSeg == 0) foreach (var o in Active) rows.Add(Tuple.Create(o.Title, Kind(o) + " · " + L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), n > 0 ? L.S("got_n", app.St.ReceivedCount(o.Id), n) : "", app.St.ReceivedCount(o.Id) == n && n > 0 ? "ok" : ""));
-            if (offersSeg == 1) foreach (var o in Upcoming) rows.Add(Tuple.Create(o.Mystery && o.Slug == null ? L.S("kind_mystery") : o.Title, L.S("starts", L.When(o.StartUtc), L.Span(o.StartUtc - DateTime.UtcNow)), "", ""));
+            var rows = new List<Tuple<string, string, string, string, string>>(); // title, sub, pill, kind, Epic page (null = none)
+            if (offersSeg == 0) foreach (var o in Active) rows.Add(Tuple.Create(o.Title, Kind(o) + " · " + L.S("left", L.Span(o.EndUtc - DateTime.UtcNow), L.When(o.EndUtc)), n > 0 ? L.S("got_n", app.St.ReceivedCount(o.Id), n) : "", app.St.ReceivedCount(o.Id) == n && n > 0 ? "ok" : "", o.PageUrl));
+            if (offersSeg == 1) foreach (var o in Upcoming) rows.Add(Tuple.Create(o.Mystery && o.Slug == null ? L.S("kind_mystery") : o.Title, L.S("starts", L.When(o.StartUtc), L.Span(o.StartUtc - DateTime.UtcNow)), "", "", o.Slug != null ? o.PageUrl : null));
             if (offersSeg == 2)
                 foreach (var h in Enumerable.Reverse(app.St.history))
                 {
                     int got = app.St.accounts.Count(a => app.St.Received(h.id, a.id));
                     DateTime e; DateTime.TryParse(h.endUtc, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out e);
-                    rows.Add(Tuple.Create(h.title, e == DateTime.MinValue ? "" : L.When(e), n > 0 ? L.S("got_n", got, n) : "", got == n && n > 0 ? "ok" : got > 0 ? "att" : ""));
+                    rows.Add(Tuple.Create(h.title, e == DateTime.MinValue ? "" : L.When(e), n > 0 ? L.S("got_n", got, n) : "", got == n && n > 0 ? "ok" : got > 0 ? "att" : "", h.Url));
                 }
             int i2 = 0;
             foreach (var t in rows)
@@ -353,7 +353,9 @@ namespace FreeDrop
                 if (i2++ % 2 == 0) UI.Fill(g, r, Color.FromArgb(10, 255, 255, 255), 6);
                 // title | details | pill: details get all the room left of the pill
                 int pw = t.Item3.Length > 0 ? UI.W(t.Item3, UI.F(8.5f, true)) + 30 : 0;
-                UI.Text(g, t.Item1, UI.F(9.5f, true), UI.T, new Rectangle(x + 12, y, w / 3 - 12, 40));
+                var tr = new Rectangle(x + 12, y, w / 3 - 12, 40);
+                UI.Text(g, t.Item5 != null ? t.Item1 + "  ↗" : t.Item1, UI.F(9.5f, true), UI.T, tr);
+                if (t.Item5 != null) { string u = t.Item5; view.Hot(tr, () => Process.Start(u)); }
                 UI.Text(g, t.Item2, UI.F(9), UI.T2, new Rectangle(x + w / 3, y, w - w / 3 - pw - 12, 40));
                 if (t.Item3.Length > 0) UI.Pill(g, t.Item3, t.Item4, r.Right - 12, y + 9, true);
                 y += 42;
