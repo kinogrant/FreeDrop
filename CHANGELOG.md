@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-21
 
 - Look: the window is shorter (1080x560 instead of 1120x720); "received" is shown once per game ("Received 3 of 3") instead of four times (no progress bar, no badge on the card, no pill per account); no number badges on accounts; lists use thin dividers instead of striped rows
 - Quick-action cards are gone: when everything is received the game card offers "Check giveaways now"; "Open log" and "Show side panel" moved to the footer

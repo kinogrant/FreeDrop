@@ -155,7 +155,6 @@ namespace FreeDrop
             int aw = UI.W(L.S("add"), UI.F(9, true)) + 22;
             side.Button(g, new Rectangle(x + w - aw, y, aw, 40), L.S("add"), false, app.AddAccount);
             y += 48;
-            int i = 0;
             foreach (var a in app.St.accounts)
             {
                 var r = new Rectangle(x, y, w, 40);
@@ -396,7 +395,6 @@ namespace FreeDrop
             int aw = UI.W(L.S("add_account"), UI.F(9, true)) + 28;
             view.Button(g, new Rectangle(x + w - aw, y, aw, 40), L.S("add_account"), true, app.AddAccount);
             y += 52;
-            int i = 0;
             foreach (var a in app.St.accounts.ToList())
             {
                 var r = new Rectangle(x, y, w, 56);
