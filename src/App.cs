@@ -502,6 +502,7 @@ namespace FreeDrop
             }
 
             Settings s = Settings.Load();
+            foreach (string arg in args) if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) s.Lang = arg.Substring(7).ToLowerInvariant(); // preview in another language (screenshots); not saved by itself
             L.Apply(s);
             Toast.InitProcess();
             UI.ForceSkel = low.Contains("--skel"); UI.ForcePanel = low.Contains("--panel"); UI.ForceDemo = low.Contains("--demo"); UI.ForceTab = low.Contains("--tab"); UI.ForcePend = low.Contains("--pending");

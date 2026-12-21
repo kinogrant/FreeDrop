@@ -43,12 +43,24 @@ namespace FreeDrop
         bool WaitsForData { get { return tab == 0 && (UI.ForceSkel || Active.Count == 0) && (app.Checking || app.LastOkLocal == DateTime.MinValue); } }
 
         // --demo (screenshots for the README): account names are replaced when drawn, nothing is changed or saved
-        static readonly string[] DemoNames = { "Основной", "Второй", "Третий", "Четвёртый" };
+        static string[] DemoNames { get { return L.Lang == "ru" ? new[] { "Основной", "Второй", "Третий", "Четвёртый" } : L.Lang == "uk" ? new[] { "Основний", "Другий", "Третій", "Четвертий" } : new[] { "Main", "Second", "Third", "Fourth" }; } }
         string Dn(string s)
         {
             if (!UI.ForceDemo || s == null) return s;
             for (int i = 0; i < app.St.accounts.Count; i++) { string n = app.St.accounts[i].name; if (!string.IsNullOrEmpty(n)) s = s.Replace(n, DemoNames[Math.Min(i, DemoNames.Length - 1)]); }
             return s;
+        }
+
+        // --demo: the log keeps lines in the language they were written in, so a screenshot in another language gets its own lines
+        static List<KeyValuePair<DateTime, string>> DemoRecent()
+        {
+            var d = DateTime.Today;
+            return new List<KeyValuePair<DateTime, string>>
+            {
+                new KeyValuePair<DateTime, string>(d.AddHours(18).AddMinutes(32), L.S("log_got", "Demonic Mahjong", 3, 3)),
+                new KeyValuePair<DateTime, string>(d.AddHours(18).AddMinutes(27), L.S("log_got", "Demonic Mahjong", 2, 3)),
+                new KeyValuePair<DateTime, string>(d.AddHours(18).AddMinutes(3), L.S("log_check", 1))
+            };
         }
 
         public void RefreshAll() { top.Invalidate(); view.Invalidate(); side.Invalidate(); foot.Invalidate(); }
@@ -264,7 +276,7 @@ namespace FreeDrop
                     y += 36;
                 }
             }
-            var rec = Log.Recent(3);
+            var rec = UI.ForceDemo ? DemoRecent() : Log.Recent(3);
             if (rec.Count > 0 && y < view.Height - 80)
             {
                 y += 10;
