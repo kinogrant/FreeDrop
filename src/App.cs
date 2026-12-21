@@ -19,8 +19,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("FreeDrop")]
 [assembly: AssemblyDescription("Free Epic Games Store giveaways on all your accounts")]
 [assembly: AssemblyCompany("kinogrant")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace FreeDrop
@@ -254,8 +254,9 @@ namespace FreeDrop
         bool PanelWanted()
         {
             if (S.PanelMode == 2 || Quiet) return false;
-            if (S.PanelMode == 1) return true;
             var now = DateTime.UtcNow;
+            if (S.PanelMode == 1)
+                return !St.PanelStillHidden(Offers.Where(o => o.ActiveAt(now) && !o.PriceAboveZero && (S.ShowDlc || !o.Dlc)).Select(o => o.Id));
             return Offers.Any(o => o.ActiveAt(now) && !o.PriceAboveZero && (S.ShowDlc || !o.Dlc) && !St.panelHidden.Contains(o.Id)
                 && (St.Pending(o.Id).Count > 0 || !St.Active.Any()));
         }
@@ -275,7 +276,7 @@ namespace FreeDrop
         public void HidePanelUntilNew()
         {
             var now = DateTime.UtcNow;
-            St.panelHidden = Offers.Where(o => o.ActiveAt(now)).Select(o => o.Id).ToList();
+            St.HidePanel(Offers.Where(o => o.ActiveAt(now)).Select(o => o.Id));
             forcePanel = false; Save(); UpdatePanelVisibility();
         }
 
@@ -470,7 +471,7 @@ namespace FreeDrop
             try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
         }
 
-        public const string Version = "1.1.0";
+        public const string Version = "1.1.1";
 
         [STAThread]
         static void Main(string[] args)

@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — 2026-12-22
 
 - Settings: long options in the switches are no longer cut ("When there is something to claim" in Widgets): every option is as wide as its own text
+- Side panel in the "Always" mode: the × (hide until a new giveaway) did nothing, now it hides the panel until a new giveaway; choosing "Always" again shows it at once
 
 ## 1.1.0 — 2026-12-21
 

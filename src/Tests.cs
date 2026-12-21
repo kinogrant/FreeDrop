@@ -95,6 +95,14 @@ namespace FreeDrop
                 Ok(st.Pending(Id1).Count == 0 && st.ReceivedCount(Id1) == 1, "state: paused account is not counted");
                 Ok(State.Account_IdOk(a1.id) && !State.Account_IdOk("../../x"), "state: account id format");
 
+                // the side panel's "hide until a new giveaway" in the "always" mode
+                Ok(!st.PanelStillHidden(new[] { "a" }), "panel: shown until hidden");
+                st.HidePanel(new[] { "a" });
+                Ok(st.PanelStillHidden(new[] { "a" }) && st.PanelStillHidden(new string[0]), "panel: stays hidden for the same offer and after it ends");
+                Ok(!st.PanelStillHidden(new[] { "a", "b" }) && !st.PanelStillHidden(new string[0]), "panel: a new offer ends the hiding");
+                st.HidePanel(new string[0]);
+                Ok(st.PanelStillHidden(new string[0]) && !st.PanelStillHidden(new[] { "b" }), "panel: hidden with no offers, back with the first one");
+
                 // 7. time text
                 Ok(L.Span(TimeSpan.FromMinutes(98)) == "1 ч 38 мин", "text: 1 h 38 min");
                 Ok(L.Span(TimeSpan.FromHours(27)) == "1 дн 3 ч", "text: 1 d 3 h");
