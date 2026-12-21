@@ -50,6 +50,7 @@ namespace FreeDrop
         {
             Current = this;
             S = s; St = State.Load();
+            if (St.DropOldHide(S.PanelMode == 1)) try { St.Save(); } catch (Exception e) { Log.Write("state save: " + e.Message); }
             ui.CreateControl();
             var h = ui.Handle;
             if (!string.IsNullOrEmpty(St.offersJson)) { try { Offers = Epic.Parse(St.offersJson); } catch { } }
