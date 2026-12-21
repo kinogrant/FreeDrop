@@ -13,7 +13,8 @@ namespace FreeDrop
         readonly App app;
         readonly Canvas cv = new Canvas { Dock = DockStyle.Fill, BackColor = UI.A1 };
         bool open;
-        const int PanelW = 284, TabW = 40, TabH = 132, PanelH = 580;
+        readonly ToolTip tip = new ToolTip();
+        const int PanelW = 284, TabW = 40, TabH = 80, PanelH = 580;
 
         protected override CreateParams CreateParams
         {
@@ -43,7 +44,7 @@ namespace FreeDrop
             var wa = scr.WorkingArea;
             bool right = app.S.PanelRight;
             if (open) { int ph = Math.Min(wa.Height, PanelH); SetBounds(right ? wa.Right - PanelW : wa.Left, wa.Top + (wa.Height - ph) / 2, PanelW, ph); } // content height, centred on the screen edge
-            else SetBounds(right ? wa.Right - TabW : wa.Left, wa.Top + wa.Height * 2 / 5, TabW, TabH);
+            else SetBounds(right ? wa.Right - TabW : wa.Left, wa.Top + (wa.Height - TabH) / 2, TabW, TabH); // centred on the edge, flush with it
             Region = open ? null : new Region(UI.Round(new RectangleF(right ? 0 : -10, 0, TabW + 10, TabH), 8));
             cv.Invalidate();
         }
@@ -80,16 +81,28 @@ namespace FreeDrop
         void Draw(Graphics g)
         {
             bool right = app.S.PanelRight;
-            int pend = app.PendingTotal();
+            int pend = UI.ForcePend ? 2 : app.PendingTotal(); // --pending: show the "something to claim" state in a screenshot
             if (!open)
             {
-                UI.Gift(g, new Rectangle(10, 14, 20, 20), UI.Pri);
-                if (pend > 0) { using (var b = new SolidBrush(UI.Att)) g.FillEllipse(b, 16, 46, 8, 8); UI.Text(g, pend.ToString(), UI.F(9, true), UI.T, new Rectangle(0, 56, TabW, 20), center: true); }
-                UI.Text(g, right ? "‹" : "›", UI.F(11), UI.T2, new Rectangle(0, 78, TabW, 18), center: true);
-                cv.Hot(new Rectangle(0, 0, TabW, TabH - 40), () => SetOpen(true));
-                var x0 = new Rectangle(0, TabH - 40, TabW, 40); // 40 px hit area for "hide until new"
-                UI.Text(g, "×", UI.F(10), cv.Hover(x0) ? UI.T : UI.T2, x0, center: true);
-                cv.Hot(x0, app.HidePanelUntilNew);
+                // two 40 x 40 zones, nothing else: "open" (bright with the number when something is waiting) and "hide until new"
+                var openR = new Rectangle(0, 0, TabW, 40); var hideR = new Rectangle(0, 40, TabW, 40);
+                bool ho = cv.Hover(openR), hh = cv.Hover(hideR);
+                if (pend > 0)
+                {
+                    UI.Fill(g, openR, ho ? UI.PriHover : UI.Pri, 0);
+                    UI.Text(g, pend.ToString(), UI.F(12, true), UI.PriText, openR, center: true);
+                }
+                else
+                {
+                    if (ho) UI.Fill(g, openR, UI.A3, 0);
+                    UI.Text(g, "✓", UI.F(11, true), ho ? UI.T : UI.T2, openR, center: true);
+                }
+                if (hh) UI.Fill(g, hideR, UI.A3, 0);
+                using (var dl = new Pen(UI.Ln)) g.DrawLine(dl, 8, 40, TabW - 8, 40);
+                UI.Text(g, "×", UI.F(11), hh ? UI.T : UI.T2, hideR, center: true);
+                tip.SetToolTip(cv, hh ? L.S("hide_new") : L.S("m_open") + " FreeDrop");
+                cv.Hot(openR, () => SetOpen(true));
+                cv.Hot(hideR, app.HidePanelUntilNew);
                 return;
             }
             int x = 16, w = PanelW - 32, y = 14;

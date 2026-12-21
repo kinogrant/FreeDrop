@@ -24,7 +24,7 @@
 - **Verified updates** from GitHub: signed manifest (RSA-SHA256) + SHA-256 + no downgrade.
 - English, Russian, Ukrainian. Per-user install, no admin rights. Uninstall from Settings → Apps.
 
-<p align="center"><img src="docs/main.png" width="820" alt="FreeDrop"></p>
+<p align="center"><img src="docs/en/main.png" width="820" alt="FreeDrop"></p>
 
 ## Security and privacy
 

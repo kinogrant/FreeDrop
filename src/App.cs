@@ -19,8 +19,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("FreeDrop")]
 [assembly: AssemblyDescription("Free Epic Games Store giveaways on all your accounts")]
 [assembly: AssemblyCompany("kinogrant")]
-[assembly: AssemblyVersion("1.0.5.0")]
-[assembly: AssemblyFileVersion("1.0.5.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace FreeDrop
@@ -65,7 +65,7 @@ namespace FreeDrop
             timer.Start();
             PipeServer.Start(a => ui.BeginInvoke((Action)(() => HandleArg(a))));
             if (show) ShowMain(0);
-            if (UI.ForcePanel) ShowSidePanel(); // --panel: open the side panel for a look
+            if (UI.ForcePanel) { ShowSidePanel(); if (UI.ForceTab) panel.SetOpen(false, false); } // --panel: open the side panel for a look; --tab: the collapsed tab
             if (arg != null) HandleArg(arg);
             var first = new System.Windows.Forms.Timer { Interval = 4000 };
             first.Tick += (o, e) => { first.Stop(); PromoteTrayIcon(); Tick(); };
@@ -122,8 +122,8 @@ namespace FreeDrop
         {
             if (main != null && !main.IsDisposed && main.Visible) main.RefreshAll();
             if (panel != null) panel.Redraw();
-            int p = PendingTotal();
-            if (p != lastPending) { lastPending = p; var old = icon.Icon; icon.Icon = UI.AppIcon(32, p > 0); if (old != null) old.Dispose(); }
+            int p = UI.ForcePend ? 3 : PendingTotal(); // --pending: show the badge in a screenshot
+            if (p != lastPending) { lastPending = p; var old = icon.Icon; icon.Icon = UI.AppIcon(32, p); if (old != null) old.Dispose(); }
             string tip = "FreeDrop" + (p > 0 ? " · " + L.S("toast_not", p) : "");
             icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
         }
@@ -470,7 +470,7 @@ namespace FreeDrop
             try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
         }
 
-        public const string Version = "1.0.5";
+        public const string Version = "1.1.0";
 
         [STAThread]
         static void Main(string[] args)
@@ -502,9 +502,10 @@ namespace FreeDrop
             }
 
             Settings s = Settings.Load();
+            foreach (string arg in args) if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase)) s.Lang = arg.Substring(7).ToLowerInvariant(); // preview in another language (screenshots); not saved by itself
             L.Apply(s);
             Toast.InitProcess();
-            UI.ForceSkel = low.Contains("--skel"); UI.ForcePanel = low.Contains("--panel"); UI.ForceDemo = low.Contains("--demo");
+            UI.ForceSkel = low.Contains("--skel"); UI.ForcePanel = low.Contains("--panel"); UI.ForceDemo = low.Contains("--demo"); UI.ForceTab = low.Contains("--tab"); UI.ForcePend = low.Contains("--pending");
             if (low.Contains("--test-toast")) { TestToast(a); return; }
 
             if (!Setup.IsInstalled && !low.Contains("--portable") && link == null)
