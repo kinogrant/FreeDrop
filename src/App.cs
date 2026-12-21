@@ -481,6 +481,7 @@ namespace FreeDrop
             Settings s = Settings.Load();
             L.Apply(s);
             Toast.InitProcess();
+            UI.ForceSkel = low.Contains("--skel");
             if (low.Contains("--test-toast")) { TestToast(a); return; }
 
             if (!Setup.IsInstalled && !low.Contains("--portable") && link == null)
@@ -494,7 +495,7 @@ namespace FreeDrop
             bool fresh;
             using (var mutex = new Mutex(true, @"Local\FreeDropTray", out fresh))
             {
-                if (!fresh) { PipeServer.Send(link ?? "--show"); return; }
+                if (!fresh && !low.Contains("--preview")) { PipeServer.Send(link ?? "--show"); return; } // --preview: a second copy to look at the window
                 try { foreach (var old in Directory.GetFiles(Path.Combine(Settings.Dir, "update"))) File.Delete(old); } catch { }
                 if (Setup.IsInstalled) { try { Setup.Register(s); } catch (Exception e) { Log.Write("register: " + e.Message); } }
                 try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }

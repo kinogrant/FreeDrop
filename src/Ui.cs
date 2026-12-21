@@ -52,6 +52,11 @@ namespace FreeDrop
             using (var p = Round(r, rad)) using (var b = new SolidBrush(c)) g.FillPath(b, p);
         }
 
+        // Placeholder bar for data that is still being fetched; MainForm flips the phase every 450 ms
+        public static bool SkelPhase;
+        public static bool ForceSkel;
+        public static void Skel(Graphics g, Rectangle r, int rad = 4) { Fill(g, r, SkelPhase ? C(0x3A3E45) : C(0x30343A), Math.Min(rad, r.Height / 2)); }
+
         public static void Stroke(Graphics g, Rectangle r, Color c, int rad = 8)
         {
             using (var p = Round(new RectangleF(r.X + .5f, r.Y + .5f, r.Width - 1, r.Height - 1), rad)) using (var pen = new Pen(c)) g.DrawPath(pen, p);
