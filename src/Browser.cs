@@ -261,7 +261,7 @@ namespace FreeDrop
         readonly List<Account> queue;
         readonly Dictionary<string, string> result = new Dictionary<string, string>(); // accId -> got | manual | skip | login
         int idx;
-        bool sawThanks, onLogin, showSummary;
+        bool sawThanks, onLogin, showSummary, refreshing;
         readonly Canvas head = new Canvas { Dock = DockStyle.Top, Height = 132 };
         readonly Canvas summary = new Canvas { Dock = DockStyle.Fill, Visible = false };
         readonly Panel host = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(18, 18, 20) };
@@ -302,7 +302,7 @@ namespace FreeDrop
 
         async void Step()
         {
-            sawThanks = false; onLogin = false; ordered = false; notice = null; url = ""; frames.Clear(); stepStartUtc = DateTime.UtcNow;
+            sawThanks = false; onLogin = false; refreshing = true; ordered = false; notice = null; url = ""; frames.Clear(); stepStartUtc = DateTime.UtcNow;
             if (Cur == null) { Finish(); return; }
             UpdateTitle(); head.Invalidate();
             if (web != null) { host.Controls.Remove(web); web.Dispose(); web = null; }
@@ -316,7 +316,9 @@ namespace FreeDrop
                 c.DocumentTitleChanged += page;
                 c.NavigationCompleted += (o, e) => OnPage(c.Source, c.DocumentTitle);
                 c.FrameCreated += (o, e) => { var f = e.Frame; frames.Add(f); f.Destroyed += (x, y) => frames.Remove(f); };
-                c.Navigate(offer.ClaimUrl);
+                // Through Epic's sign-in page: a valid session passes straight on, an expired one (Epic's sign-in lasts 8 h)
+                // is renewed by Epic's "remember me" cookie without a password; only with neither does Epic ask to sign in
+                c.Navigate("https://www.epicgames.com/id/login?redirectUrl=" + Uri.EscapeDataString(offer.ClaimUrl));
                 autoTimer.Start(); // auto: presses Epic's buttons; manual: only watches for Epic's success page
             }
             catch (Exception ex) { Log.Write("claim window: " + ex.GetType().Name); notice = ex.Message; head.Invalidate(); }
@@ -327,7 +329,8 @@ namespace FreeDrop
             var acc = Cur;
             if (acc == null) return;
             bool login = Epic.IsLoginPage(u);
-            if (login != onLogin) { onLogin = login; if (login) { acc.signedIn = false; Log.Event(L.S("log_login", acc.name)); } else acc.signedIn = true; }
+            if (login != onLogin) { onLogin = login; if (login) { acc.signedIn = false; if (!refreshing) Log.Event(L.S("log_login", acc.name)); } else acc.signedIn = true; }
+            if (!login && u != null && u.StartsWith("http")) refreshing = false;
             if (!sawThanks && !login && Epic.LooksLikeThanks(u, title) && !offer.PriceAboveZero)
             {
                 sawThanks = true;

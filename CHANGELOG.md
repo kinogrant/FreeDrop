@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 — 2026-12-21
+
+- Accounts no longer look signed out a day after sign-in: Epic's sign-in lasts 8 hours, so the claim page now opens through Epic's sign-in page, which renews it with Epic's "remember me" cookie, without a password
+
 ## 1.0.3 — 2026-12-21
 
 - Fixed: setup never turned on autostart (the check ran against the setup copy in Downloads, not the installed exe)
