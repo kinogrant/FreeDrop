@@ -504,7 +504,7 @@ namespace FreeDrop
             else if (cat == "c_widgets")
             {
                 var pm = Sg(card, ref yy, L.S("s_panel_mode"), new[] { L.S("pm_need"), L.S("pm_always"), L.S("pm_never") }, S.PanelMode);
-                pm.Changed += () => { S.PanelMode = pm.Selected; save(); };
+                pm.Changed += () => { S.PanelMode = pm.Selected; if (S.PanelMode == 1) { app.St.panelHidden.Clear(); app.Save(); } save(); }; // choosing "always" shows the panel at once
                 Note(card, ref yy, L.S("pm_hint"));
                 var scr = Screen.AllScreens;
                 if (scr.Length > 1)

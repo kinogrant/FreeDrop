@@ -94,6 +94,20 @@ namespace FreeDrop
         public List<string> notified = new List<string>();
         public List<string> reminded = new List<string>();
         public List<string> panelHidden = new List<string>();   // "hide until a new giveaway": offers active when hidden
+
+        // "none" marks "hidden while no giveaway was active": an empty list means "not hidden"
+        public void HidePanel(IEnumerable<string> activeIds)
+        {
+            panelHidden = activeIds.ToList();
+            if (panelHidden.Count == 0) panelHidden.Add("none");
+        }
+
+        // Mode "always": hidden until an offer shows up that was not active when the user hid the panel; that offer ends the hiding
+        public bool PanelStillHidden(IEnumerable<string> activeIds)
+        {
+            if (panelHidden.Count > 0 && activeIds.Any(id => !panelHidden.Contains(id))) panelHidden.Clear();
+            return panelHidden.Count > 0;
+        }
         public string lastCheckUtc = "";
         public bool lastCheckOk;
         public string offersJson = "";   // last good answer from Epic: shown when offline
