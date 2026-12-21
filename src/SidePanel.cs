@@ -13,7 +13,7 @@ namespace FreeDrop
         readonly App app;
         readonly Canvas cv = new Canvas { Dock = DockStyle.Fill, BackColor = UI.A1 };
         bool open;
-        const int PanelW = 284, TabW = 40, TabH = 132;
+        const int PanelW = 284, TabW = 40, TabH = 132, PanelH = 580;
 
         protected override CreateParams CreateParams
         {
@@ -42,7 +42,7 @@ namespace FreeDrop
             var scr = Screen.AllScreens.FirstOrDefault(s => s.DeviceName == app.S.PanelScreen) ?? Screen.PrimaryScreen;
             var wa = scr.WorkingArea;
             bool right = app.S.PanelRight;
-            if (open) SetBounds(right ? wa.Right - PanelW : wa.Left, wa.Top, PanelW, wa.Height);
+            if (open) { int ph = Math.Min(wa.Height, PanelH); SetBounds(right ? wa.Right - PanelW : wa.Left, wa.Top + (wa.Height - ph) / 2, PanelW, ph); } // content height, centred on the screen edge
             else SetBounds(right ? wa.Right - TabW : wa.Left, wa.Top + wa.Height * 2 / 5, TabW, TabH);
             Region = open ? null : new Region(UI.Round(new RectangleF(right ? 0 : -10, 0, TabW + 10, TabH), 8));
             cv.Invalidate();
@@ -128,7 +128,7 @@ namespace FreeDrop
                 int p = app.St.Pending(o0.Id).Count;
                 if (n == 0) cv.Button(g, new Rectangle(x, y, w, 40), L.S("add_account"), true, () => { SetOpen(false); app.AddAccount(); });
                 else if (p > 0 && !o0.PriceAboveZero) cv.Button(g, new Rectangle(x, y, w, 40), L.S("start_claim1"), true, () => { SetOpen(false); app.StartClaim(o0); });
-                else cv.Button(g, new Rectangle(x, y, w, 40), L.S("q_check"), false, app.CheckNow);
+                else cv.Button(g, new Rectangle(x, y, w, 40), L.S("q_check"), true, app.CheckNow);
                 y += 48;
             }
             var up = app.Offers.Where(o => o.StartUtc > now).Take(3).ToList();
