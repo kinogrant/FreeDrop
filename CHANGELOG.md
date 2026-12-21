@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Settings: long options in the switches are no longer cut ("When there is something to claim" in Widgets): every option is as wide as its own text
+
 ## 1.1.0 — 2026-12-21
 
 - Look: the window is shorter (1080x560 instead of 1120x720); "received" is shown once per game ("Received 3 of 3") instead of four times (no progress bar, no badge on the card, no pill per account); no number badges on accounts; lists use thin dividers instead of striped rows

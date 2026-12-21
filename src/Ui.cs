@@ -309,9 +309,16 @@ namespace FreeDrop
             Width = items.Sum(i => UI.W(i, Font) + 24) + 6;
         }
 
+        // Every option is as wide as its own text: equal cells cut the long ones
+        public Rectangle Cell(int i)
+        {
+            int x = 3; for (int k = 0; k < i; k++) x += UI.W(items[k], Font) + 24;
+            return new Rectangle(x, 3, UI.W(items[i], Font) + 24, Height - 7);
+        }
+
         protected override void OnMouseClick(MouseEventArgs e)
         {
-            int i = Math.Min(items.Length - 1, e.X * items.Length / Width);
+            int i = 0; while (i < items.Length - 1 && e.X >= Cell(i).Right) i++;
             if (i != sel) { sel = i; Invalidate(); if (Changed != null) Changed(); }
         }
 
@@ -320,10 +327,9 @@ namespace FreeDrop
             var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
             UI.Fill(g, new Rectangle(0, 0, Width - 1, Height - 1), UI.A0, 6);
             UI.Stroke(g, new Rectangle(0, 0, Width - 1, Height - 1), UI.Ln, 6);
-            float w = (float)Width / items.Length;
             for (int i = 0; i < items.Length; i++)
             {
-                var cell = new Rectangle((int)(i * w) + 3, 3, (int)w - 6, Height - 7);
+                var cell = Cell(i);
                 if (i == sel) UI.Fill(g, cell, UI.A3, 4);
                 TextRenderer.DrawText(g, items[i], Font, cell, i == sel ? UI.T : UI.T2, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
