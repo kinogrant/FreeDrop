@@ -103,6 +103,14 @@ namespace FreeDrop
                 st.HidePanel(new string[0]);
                 Ok(st.PanelStillHidden(new string[0]) && !st.PanelStillHidden(new[] { "b" }), "panel: hidden with no offers, back with the first one");
 
+                // update from 1.1.0: an old mark is dropped once in "always", kept in "when there is something to claim"
+                var u1 = new State(); u1.HidePanel(new[] { "a" });
+                Ok(u1.DropOldHide(true) && !u1.PanelStillHidden(new[] { "a" }), "panel: old mark dropped in always");
+                u1.HidePanel(new[] { "a" });
+                Ok(!u1.DropOldHide(true) && u1.PanelStillHidden(new[] { "a" }), "panel: a new mark survives the next start");
+                var u2 = new State(); u2.HidePanel(new[] { "a" });
+                Ok(u2.DropOldHide(false) && u2.panelHidden.Contains("a"), "panel: old mark kept in the default mode");
+
                 // 7. time text
                 Ok(L.Span(TimeSpan.FromMinutes(98)) == "1 ч 38 мин", "text: 1 h 38 min");
                 Ok(L.Span(TimeSpan.FromHours(27)) == "1 дн 3 ч", "text: 1 d 3 h");

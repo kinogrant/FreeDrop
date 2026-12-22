@@ -95,6 +95,17 @@ namespace FreeDrop
         public List<string> reminded = new List<string>();
         public List<string> panelHidden = new List<string>();   // "hide until a new giveaway": offers active when hidden
 
+        // Up to 1.1.0 the "always" mode ignored panelHidden, so an old mark there must not hide the panel after an update.
+        // Runs once per state file; true = the state changed and has to be saved.
+        public bool oldHideDropped;
+        public bool DropOldHide(bool always)
+        {
+            if (oldHideDropped) return false;
+            oldHideDropped = true;
+            if (always) panelHidden.Clear();
+            return true;
+        }
+
         // "none" marks "hidden while no giveaway was active": an empty list means "not hidden"
         public void HidePanel(IEnumerable<string> activeIds)
         {
