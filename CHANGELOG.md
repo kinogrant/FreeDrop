@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.2 — 2026-12-22
 
 - Side panel in the "Always" mode no longer disappears after an update because of an old "hide until a new giveaway" (up to 1.1.0 that mode ignored it)
 

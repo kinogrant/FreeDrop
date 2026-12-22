@@ -19,8 +19,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("FreeDrop")]
 [assembly: AssemblyDescription("Free Epic Games Store giveaways on all your accounts")]
 [assembly: AssemblyCompany("kinogrant")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 
 namespace FreeDrop
@@ -472,7 +472,7 @@ namespace FreeDrop
             try { SetProcessWorkingSetSize(Process.GetCurrentProcess().Handle, (IntPtr)(-1), (IntPtr)(-1)); } catch { }
         }
 
-        public const string Version = "1.1.1";
+        public const string Version = "1.1.2";
 
         [STAThread]
         static void Main(string[] args)
