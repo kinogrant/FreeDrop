@@ -4,7 +4,7 @@
 
 <p align="center"><b>Безкоштовні ігри Epic Games Store на всіх ваших акаунтах в один клік.</b><br>Безкоштовна програма для Windows 10/11 з відкритим кодом. Стежить за щотижневими та святковими роздачами Epic, надсилає сповіщення і забирає гру на кожному вашому акаунті по черзі — без виходу й повторного входу. Паролі залишаються на сайті Epic; власних серверів і телеметрії немає.</p>
 
-<p align="center"><a href="https://github.com/kinogrant/FreeDrop/releases/latest/download/FreeDrop.exe"><b>⬇ Завантажити FreeDrop.exe</b></a> · <a href="https://sudorgin.net/uk/catalog/freedrop/">Сторінка програми</a> · <a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
+<p align="center"><a href="https://github.com/kinogrant/FreeDrop/releases/latest/download/FreeDrop.exe"><b>⬇ Завантажити FreeDrop.exe</b></a> · <a href="https://sudorgin.net/uk/catalog/freedrop/">Сторінка програми</a> · <a href="https://sudorgin.net/uk/catalog/freedrop/#reviews">Залишити відгук</a> · <a href="README.md">English</a> · <a href="README.ru.md">Русский</a></p>
 
 <p align="center">
   <a href="https://github.com/kinogrant/FreeDrop/releases/latest"><img src="https://img.shields.io/github/v/release/kinogrant/FreeDrop?label=release" alt="Release"></a>
@@ -65,7 +65,7 @@ dist\FreeDrop.exe --selftest tests\fixtures\free-games-2026-12-20.json
 
 ## Автор
 
-Автор FreeDrop — **Валерій Судоргін**. [Сторінка програми](https://sudorgin.net/uk/catalog/freedrop/), [інші програми та плагіни](https://sudorgin.net/uk/catalog/), [Telegram](https://t.me/kinogrant).
+Автор FreeDrop — **Валерій Судоргін**. [Сторінка програми](https://sudorgin.net/uk/catalog/freedrop/), [залишити відгук](https://sudorgin.net/uk/catalog/freedrop/#reviews), [інші програми та плагіни](https://sudorgin.net/uk/catalog/), [Telegram](https://t.me/kinogrant).
 
 ## Ліцензія
 

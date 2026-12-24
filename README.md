@@ -4,7 +4,7 @@
 
 <p align="center"><b>Claim free Epic Games Store giveaways on all your accounts in one click.</b><br>Free, open-source Windows 10/11 tray app. It watches Epic's weekly and holiday giveaways, notifies you, and claims the game on each of your own accounts one by one — no logging out and back in. Passwords stay on Epic's website; there are no servers of ours and no telemetry.</p>
 
-<p align="center"><a href="https://github.com/kinogrant/FreeDrop/releases/latest/download/FreeDrop.exe"><b>⬇ Download FreeDrop.exe</b></a> · <a href="https://sudorgin.net/catalog/freedrop/">Program page</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
+<p align="center"><a href="https://github.com/kinogrant/FreeDrop/releases/latest/download/FreeDrop.exe"><b>⬇ Download FreeDrop.exe</b></a> · <a href="https://sudorgin.net/catalog/freedrop/">Program page</a> · <a href="https://sudorgin.net/catalog/freedrop/#reviews">Leave a review</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a></p>
 
 <p align="center">
   <a href="https://github.com/kinogrant/FreeDrop/releases/latest"><img src="https://img.shields.io/github/v/release/kinogrant/FreeDrop?label=release" alt="Release"></a>
@@ -65,7 +65,7 @@ dist\FreeDrop.exe --selftest tests\fixtures\free-games-2026-12-20.json
 
 ## Author
 
-FreeDrop is made by **Valerii Sudorgin**. [Program page](https://sudorgin.net/catalog/freedrop/), [other tools and plugins](https://sudorgin.net/catalog/), [Telegram](https://t.me/kinogrant).
+FreeDrop is made by **Valerii Sudorgin**. [Program page](https://sudorgin.net/catalog/freedrop/), [leave a review](https://sudorgin.net/catalog/freedrop/#reviews), [other tools and plugins](https://sudorgin.net/catalog/), [Telegram](https://t.me/kinogrant).
 
 ## License
 
